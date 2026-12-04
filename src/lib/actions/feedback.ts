@@ -50,7 +50,8 @@ export async function sendFeedbackAction(input: unknown): Promise<FeedbackResult
     isTest: Boolean(session.profile.is_test),
     fromPage: from,
     userAgent: h.get('user-agent'),
-    commitSha: process.env.VERCEL_GIT_COMMIT_SHA,
+    // Vercel setzt VERCEL_GIT_COMMIT_SHA, der Docker-Build (PROJ-31) APP_COMMIT_SHA.
+    commitSha: process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.APP_COMMIT_SHA,
     now: new Date(),
   })
 

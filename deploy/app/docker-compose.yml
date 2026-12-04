@@ -1,0 +1,28 @@
+# PROJ-31: App-Container, eine Datei für beide Umgebungen.
+# Nicht direkt starten, sondern über deploy.sh (setzt Projektname, Image-Tag
+# und Env-Datei je Umgebung):
+#   /opt/whizzky/deploy/app/deploy.sh staging staging-<sha>
+#   /opt/whizzky/deploy/app/deploy.sh prod prod-v1.20.0
+
+services:
+  app:
+    image: ghcr.io/tropengoldi/tfg_app:${APP_IMAGE_TAG:?APP_IMAGE_TAG fehlt}
+    container_name: whizzky-app-${APP_ENV:?APP_ENV fehlt}
+    restart: unless-stopped
+    env_file:
+      - ${APP_ENV_FILE:?APP_ENV_FILE fehlt}
+    mem_limit: 768m
+    networks:
+      edge:
+        aliases:
+          - app-${APP_ENV}
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+networks:
+  edge:
+    name: edge
+    external: true

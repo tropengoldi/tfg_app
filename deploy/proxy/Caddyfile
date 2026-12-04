@@ -1,0 +1,41 @@
+# PROJ-31: Einziger öffentlicher Eingang des Servers (Ports 80/443).
+# Caddy holt die Zertifikate selbst bei Let's Encrypt, solange die DNS-Einträge
+# auf den Server zeigen. Alle Ziele hängen im Docker-Netz "edge".
+
+{
+	email {$ACME_EMAIL}
+}
+
+# Supabase-API: nur die Pfade, die die App braucht. Alles andere am Gateway
+# (Studio unter "/", postgres-meta unter "/pg/", MCP, Edge Functions) bleibt von
+# außen unerreichbar. Studio gibt es nur per SSH-Tunnel (siehe Runbook).
+(supabase_api) {
+	@api path /auth/v1/* /rest/v1/* /realtime/v1/* /storage/v1/*
+	handle @api {
+		reverse_proxy {args[0]}:8000
+	}
+	handle {
+		respond 404
+	}
+}
+
+# ---- Produktion ----
+whizzky.melhar.de {
+	encode zstd gzip
+	reverse_proxy app-prod:3000
+}
+
+api.whizzky.melhar.de {
+	import supabase_api api-gw-prod
+}
+
+# ---- Staging ----
+staging.whizzky.melhar.de {
+	encode zstd gzip
+	header X-Robots-Tag "noindex, nofollow"
+	reverse_proxy app-staging:3000
+}
+
+api.staging.whizzky.melhar.de {
+	import supabase_api api-gw-staging
+}

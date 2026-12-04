@@ -1,0 +1,89 @@
+# PROJ-31: Anpassungen am offiziellen Supabase-Stack für die PRODUKTION.
+# Die offizielle docker-compose.yml bleibt unverändert. Diese Datei wird über
+# COMPOSE_FILE in /opt/whizzky/prod/supabase/.env dazugeladen:
+#   COMPOSE_FILE=docker-compose.yml:/opt/whizzky/deploy/supabase/prod.override.yml
+#
+# Was sie ändert:
+#  - eigener Projekt- und Containername (zwei Stacks auf einem Server)
+#  - nichts ist öffentlich gebunden: Gateway und Postgres nur auf 127.0.0.1
+#    (Docker umgeht ufw, ein offener Port wäre trotz Firewall erreichbar)
+#  - Gateway hängt zusätzlich im Netz "edge", damit Caddy es erreicht
+#  - Auth-Mails mit den Whizzky-Vorlagen (token_hash-Links, siehe templates/)
+# Benötigt Docker Compose >= 2.24 (für !override / !reset).
+
+name: whizzky-prod
+
+services:
+  studio:
+    container_name: whizzky-prod-studio
+
+  api-gw:
+    container_name: whizzky-prod-api-gw
+    # Studio per SSH-Tunnel:  ssh -L 8000:127.0.0.1:8000 <server>  → http://localhost:8000
+    ports: !override
+      - '127.0.0.1:8000:8000'
+    networks:
+      default:
+        aliases:
+          - envoy
+          - kong
+      edge:
+        aliases:
+          - api-gw-prod
+
+  auth:
+    container_name: whizzky-prod-auth
+    depends_on:
+      mail-templates:
+        condition: service_started
+    environment:
+      GOTRUE_MAILER_TEMPLATES_INVITE: http://mail-templates/invite.html
+      GOTRUE_MAILER_TEMPLATES_RECOVERY: http://mail-templates/recovery.html
+      GOTRUE_MAILER_SUBJECTS_INVITE: 'Deine Einladung zu Whizzky'
+      GOTRUE_MAILER_SUBJECTS_RECOVERY: 'Whizzky: Passwort zurücksetzen'
+
+  rest:
+    container_name: whizzky-prod-rest
+
+  realtime:
+    # Der Containername ist frei wählbar: Envoy spricht den Dienst als "realtime"
+    # an und setzt den Host-Header (Tenant "realtime-dev") selbst.
+    container_name: whizzky-prod-realtime
+
+  storage:
+    container_name: whizzky-prod-storage
+
+  imgproxy:
+    container_name: whizzky-prod-imgproxy
+
+  meta:
+    container_name: whizzky-prod-meta
+
+  functions:
+    container_name: whizzky-prod-functions
+
+  db:
+    container_name: whizzky-prod-db
+    # Direktzugriff (db:push, Dumps) per SSH-Tunnel:
+    #   ssh -L 5432:127.0.0.1:5432 <server>
+    ports:
+      - '127.0.0.1:5432:5432'
+
+  supavisor:
+    container_name: whizzky-prod-pooler
+    # Pooler wird nicht nach außen gebraucht; Port 5432 gehört oben der DB.
+    ports: !reset []
+
+  # Liefert die Mail-Vorlagen an GoTrue aus (nur intern erreichbar).
+  mail-templates:
+    image: caddy:2-alpine
+    container_name: whizzky-prod-mail-templates
+    restart: unless-stopped
+    command: ['caddy', 'file-server', '--root', '/srv', '--listen', ':80']
+    volumes:
+      - /opt/whizzky/deploy/supabase/templates:/srv:ro
+
+networks:
+  edge:
+    name: edge
+    external: true

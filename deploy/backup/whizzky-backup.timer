@@ -1,0 +1,11 @@
+# PROJ-31: Aktivieren mit  systemctl enable --now whizzky-backup.timer
+[Unit]
+Description=Whizzky Backup täglich um 03:30
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=10m
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,110 @@
+# PROJ-31: Anpassungen am offiziellen Supabase-Stack für STAGING.
+# Eingebunden über COMPOSE_FILE in /opt/whizzky/staging/supabase/.env:
+#   COMPOSE_FILE=docker-compose.yml:/opt/whizzky/deploy/supabase/staging.override.yml
+#
+# Unterschiede zur Produktion:
+#  - eigene Ports auf 127.0.0.1 (Gateway 8100, Postgres 5433, Mailpit 8025)
+#  - Edge Functions und Pooler sind abgeschaltet (Profil "disabled")
+#  - alle Mails (Auth und App) landen in Mailpit, nie bei echten Adressen
+#  - Auth-Ratenlimits hochgesetzt, damit test:rls/E2E nicht ausgebremst werden
+# Benötigt Docker Compose >= 2.24 (für !override / !reset).
+
+name: whizzky-staging
+
+services:
+  studio:
+    container_name: whizzky-staging-studio
+
+  api-gw:
+    container_name: whizzky-staging-api-gw
+    # Studio per SSH-Tunnel:  ssh -L 8100:127.0.0.1:8100 <server>  → http://localhost:8100
+    ports: !override
+      - '127.0.0.1:8100:8000'
+    networks:
+      default:
+        aliases:
+          - envoy
+          - kong
+      edge:
+        aliases:
+          - api-gw-staging
+
+  auth:
+    container_name: whizzky-staging-auth
+    depends_on:
+      mail-templates:
+        condition: service_started
+      mailpit:
+        condition: service_started
+    environment:
+      GOTRUE_MAILER_TEMPLATES_INVITE: http://mail-templates/invite.html
+      GOTRUE_MAILER_TEMPLATES_RECOVERY: http://mail-templates/recovery.html
+      GOTRUE_MAILER_SUBJECTS_INVITE: '[Staging] Deine Einladung zu Whizzky'
+      GOTRUE_MAILER_SUBJECTS_RECOVERY: '[Staging] Whizzky: Passwort zurücksetzen'
+      # Pro 5 Minuten bzw. Stunde; Standardwerte bremsen die Testsuiten aus.
+      GOTRUE_RATE_LIMIT_TOKEN_REFRESH: '100000'
+      GOTRUE_RATE_LIMIT_VERIFY: '100000'
+      GOTRUE_RATE_LIMIT_OTP: '100000'
+      GOTRUE_RATE_LIMIT_EMAIL_SENT: '100000'
+
+  rest:
+    container_name: whizzky-staging-rest
+
+  realtime:
+    container_name: whizzky-staging-realtime
+
+  storage:
+    container_name: whizzky-staging-storage
+
+  imgproxy:
+    container_name: whizzky-staging-imgproxy
+
+  meta:
+    container_name: whizzky-staging-meta
+
+  functions:
+    container_name: whizzky-staging-functions
+    profiles: ['disabled']
+
+  db:
+    container_name: whizzky-staging-db
+    # Direktzugriff per SSH-Tunnel:  ssh -L 5433:127.0.0.1:5433 <server>
+    ports:
+      - '127.0.0.1:5433:5432'
+
+  supavisor:
+    container_name: whizzky-staging-pooler
+    profiles: ['disabled']
+    ports: !reset []
+
+  mail-templates:
+    image: caddy:2-alpine
+    container_name: whizzky-staging-mail-templates
+    restart: unless-stopped
+    command: ['caddy', 'file-server', '--root', '/srv', '--listen', ':80']
+    volumes:
+      - /opt/whizzky/deploy/supabase/templates:/srv:ro
+
+  # Fängt alle Mails ab. Oberfläche per SSH-Tunnel:
+  #   ssh -L 8025:127.0.0.1:8025 <server>  → http://localhost:8025
+  # Die App (staging) erreicht den SMTP-Port über das edge-Netz als "mailpit-staging:1025".
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: whizzky-staging-mailpit
+    restart: unless-stopped
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: '1'
+      MP_SMTP_AUTH_ALLOW_INSECURE: '1'
+      MP_MAX_MESSAGES: '2000'
+    ports:
+      - '127.0.0.1:8025:8025'
+    networks:
+      default: {}
+      edge:
+        aliases:
+          - mailpit-staging
+
+networks:
+  edge:
+    name: edge
+    external: true

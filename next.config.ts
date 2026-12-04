@@ -15,12 +15,10 @@ const securityHeaders = [
 ]
 
 const nextConfig: NextConfig = {
-  // `output: 'standalone'` (für den pausierten VPS-Docker-Pfad, siehe
-  // docs/production/vps-self-hosted.md) ist hier bewusst NICHT gesetzt:
-  // "next start" — das Playwright lokal für alle E2E-Tests nutzt — läuft
-  // damit nicht mehr richtig (Next warnt explizit davor). Bei Bedarf des
-  // VPS-Pfads separat wieder aktivieren und dabei playwright.config.ts
-  // (webServer-Befehl) mitziehen, statt es hier dauerhaft zu setzen.
+  // PROJ-31: `output: 'standalone'` nur im Docker-Build (Dockerfile setzt
+  // BUILD_STANDALONE=1). Lokal und in Playwright bleibt der normale Build,
+  // weil "next start" mit standalone nicht richtig läuft.
+  ...(process.env.BUILD_STANDALONE === '1' ? { output: 'standalone' as const } : {}),
   async headers() {
     return [{ source: '/:path*', headers: securityHeaders }]
   },

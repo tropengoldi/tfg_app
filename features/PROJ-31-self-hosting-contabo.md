@@ -1,6 +1,6 @@
 # PROJ-31: Self-Hosting auf Contabo (Produktion + Staging)
 
-## Status: Architected
+## Status: In Progress
 **Created:** 2026-12-04
 **Last Updated:** 2026-12-04
 
@@ -71,8 +71,8 @@ umgeht**: Ein veröffentlichter Port wäre trotz Firewall offen.
 | `next.config.ts` | `output: 'standalone'` nur bei `BUILD_STANDALONE=1`. So läuft `next start` für Playwright weiter |
 | `Dockerfile` | setzt `BUILD_STANDALONE=1`. Die `NEXT_PUBLIC_*`-Werte werden beim Build eingebacken, daher **je Umgebung ein eigenes Image** (`:staging`, `:prod-vX.Y.Z`) |
 | `deploy/` (neu) | `proxy/` (Caddy), `app/` (Compose je Umgebung), `supabase/` (Override-Dateien, `.env.example` je Umgebung), `backup/` (restic + Timer). `docker-compose.app.yml` und `Caddyfile` aus dem Wurzelverzeichnis wandern hierher |
-| `supabase/templates/` (neu) | Auth-Mail-Vorlagen (Einladung, Passwort-Reset, …) mit der `{{ .TokenHash }}`-Form aus dem Cloud-Dashboard, als Dateien. GoTrue lädt sie per URL, Caddy liefert sie intern aus |
-| `.github/workflows/` (neu) | `deploy-staging.yml` (Push auf `main`): Lint, Unit-Tests, Image bauen → GHCR → Server `pull` + `up -d`. `deploy-prod.yml` (Tag `v*`): dasselbe für Produktion |
+| `deploy/supabase/templates/` (neu) | Auth-Mail-Vorlagen (Einladung, Passwort-Reset) mit der `{{ .TokenHash }}`-Form, als Dateien. GoTrue lädt sie per URL, ein kleiner Caddy-Container im Stack liefert sie intern aus |
+| `.github/workflows/deploy.yml` (neu) | Push auf `main`: Lint, Unit-Tests, Image bauen → GHCR → Staging. Tag `v*`: dasselbe für Produktion. Ausrollen per SSH auf einen Schlüssel, der nur `deploy.sh` ausführen darf |
 | `package.json` | `db:push:staging` / `db:push:prod` und `db:types` per `--db-url` über SSH-Tunnel statt `--project-id` |
 | `.env`-Dateien lokal | `.env.local` → **Staging** (Entwicklung, `test:rls`, E2E). Neu: `.env.production.local` → Produktion, nur für Wartungsskripte, mit ausdrücklichem Schalter |
 | `scripts/` | neu: `migrate-storage.mjs` (Fotos Cloud → neu), `verify-migration.mjs` (Zeilen- und Objektzahlen vergleichen). Bestehende Skripte wählen die Umgebung per `--env` |
@@ -178,4 +178,41 @@ die Befehle auf dem Server aus und bedient die Anbieter-Oberflächen (Contabo, I
 - [ ] Ein tägliches, verschlüsseltes Backup liegt extern, und eine Wiederherstellung wurde erfolgreich getestet
 - [ ] Bis zum Umschalten bleibt das bestehende Setup auf Vercel und Supabase Cloud unverändert nutzbar
 
-<!-- Abschnitte für Umsetzung, QA und Deployment folgen in den jeweiligen Phasen -->
+## Umsetzung: Repo-Vorbereitung für Phase 1–3 (2026-12-04)
+
+Gebaut, während der Nutzer Phase 0 erledigt. Auf einem Server noch nicht getestet.
+
+- **App:** `next.config.ts` setzt `output: 'standalone'` nur bei `BUILD_STANDALONE=1` (lokal geprüft: Build läuft,
+  `.next/standalone/server.js` entsteht). `Dockerfile` überarbeitet (Standalone, Healthcheck auf `/login`,
+  `APP_COMMIT_SHA`). Feedback-Mails nehmen `APP_COMMIT_SHA`, wenn `VERCEL_GIT_COMMIT_SHA` fehlt.
+- **`deploy/proxy/`:** Caddy für alle vier Subdomains. Für die API werden nur `/auth/v1`, `/rest/v1`,
+  `/realtime/v1` und `/storage/v1` weitergereicht. Studio (`/`), `/pg/`, MCP und Functions bleiben unerreichbar.
+- **`deploy/supabase/`:** Override-Dateien für Produktion und Staging zur offiziellen Compose-Datei, eingebunden
+  per `COMPOSE_FILE`. Darin: eigene Projekt- und Containernamen, Ports nur auf 127.0.0.1, Gateway im Netz `edge`,
+  Mail-Vorlagen. Auf Staging zusätzlich Mailpit, abgeschaltete Functions/Pooler und hohe Auth-Ratenlimits.
+  Dazu `.env`-Vorlagen je Umgebung.
+- **`deploy/app/`:** eine Compose-Datei für beide Umgebungen und `deploy.sh`. Das Skript prüft Umgebung und
+  Image-Tag, wartet auf den Healthcheck und protokolliert. Es dient auch zum Zurückrollen.
+- **`deploy/backup/`:** restic-Backup (pg_dump, Fotos, `.env`-Dateien) mit systemd-Timer um 03:30, Aufbewahrung
+  7/4/6, sonntags `restic check`.
+- **`deploy/server/bootstrap.sh`:** Phase 1 als Skript: Pakete, Swap, Docker, Nutzer `<admin>` und `deploy`, ufw,
+  fail2ban, automatische Updates, SSH-Härtung (`00-whizzky.conf`, damit cloud-init-Einstellungen nicht gewinnen).
+- **CI:** `.github/workflows/deploy.yml`. Ausrollen erst, wenn `STAGING_DEPLOY_ENABLED`/`PROD_DEPLOY_ENABLED` auf
+  `true` stehen. Vorher läuft nur Lint + Unit-Tests.
+- **Runbook:** `docs/production/vps-self-hosted.md` neu, mit Befehlen für Phase 0–3 und Backup-Einrichtung.
+- Alte Entwürfe `docker-compose.app.yml` und `Caddyfile` im Wurzelverzeichnis entfernt.
+
+**Abweichungen vom Plan**
+- Supabase nutzt inzwischen **Envoy statt Kong** als Gateway (Service `api-gw`). Die Overrides sind darauf
+  ausgelegt. Logflare/Vector sind im Standard-Stack nicht mehr enthalten, damit ist die Produktion von sich aus
+  schlanker.
+- Die Supabase-Stacks werden mit dem offiziellen `setup.sh` angelegt (erzeugt alle Secrets).
+- Mail-Vorlagen liegen unter `deploy/supabase/templates/` statt `supabase/templates/`, damit auf dem Server ein
+  einziger Ordner `deploy/` genügt.
+- Die Mail-Vorlagen sind neu formuliert und müssen vor dem Umzug mit den gesicherten Dashboard-Vorlagen
+  abgeglichen werden.
+
+**Noch offen (Phase 4+):** `db:push`/`db:types` per `--db-url`, Umstellung von `.env.local` auf Staging,
+Umzugsskripte (`migrate-storage.mjs`, `verify-migration.mjs`), Anpassung von CLAUDE.md/PRD/maintenance.md.
+
+<!-- Abschnitte für QA und Deployment folgen in den jeweiligen Phasen -->

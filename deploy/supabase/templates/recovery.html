@@ -1,0 +1,27 @@
+<!--
+  PROJ-31: Auth-Mail "Passwort zurücksetzen" (GoTrue lädt diese Datei per URL).
+  token_hash-Form wie bei der Einladung. Vor dem Umzug mit der gesicherten
+  Vorlage aus dem Supabase-Dashboard abgleichen.
+-->
+<!doctype html>
+<html lang="de">
+  <body style="margin:0;padding:24px;background:#f6f1e9;font-family:Georgia,'Times New Roman',serif;color:#2b2118;">
+    <div style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:12px;padding:28px;">
+      <h1 style="margin:0 0 16px;font-size:24px;color:#7a4a1c;">Neues Passwort für Whizzky</h1>
+      <p style="font-size:16px;line-height:1.5;">
+        Jemand (hoffentlich du) möchte das Passwort für dein Whizzky-Konto zurücksetzen. Über den Button legst
+        du ein neues fest.
+      </p>
+      <p style="margin:28px 0;">
+        <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/passwort-setzen"
+           style="display:inline-block;background:#7a4a1c;color:#ffffff;text-decoration:none;padding:14px 22px;border-radius:8px;font-size:16px;">
+          Passwort neu setzen
+        </a>
+      </p>
+      <p style="font-size:13px;line-height:1.5;color:#6b5a4a;">
+        Der Link gilt nur für kurze Zeit und nur einmal. Hast du nichts angefordert, ignoriere diese Mail einfach,
+        dein Passwort bleibt dann unverändert.
+      </p>
+    </div>
+  </body>
+</html>

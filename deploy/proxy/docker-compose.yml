@@ -1,0 +1,35 @@
+# PROJ-31: Reverse-Proxy für Produktion und Staging.
+# Start:  cd /opt/whizzky/deploy/proxy && docker compose up -d
+# Neu laden nach Änderung am Caddyfile:  docker compose exec caddy caddy reload --config /etc/caddy/Caddyfile
+# ACME_EMAIL kommt aus /opt/whizzky/deploy/proxy/.env (siehe .env.example).
+
+name: whizzky-proxy
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: whizzky-caddy
+    restart: unless-stopped
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL in .env setzen}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - edge
+
+volumes:
+  caddy_data:
+  caddy_config:
+
+networks:
+  # Gemeinsames Netz für Caddy, beide App-Container und beide API-Gateways.
+  # Einmalig anlegen:  docker network create edge
+  edge:
+    name: edge
+    external: true
