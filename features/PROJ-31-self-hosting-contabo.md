@@ -1,0 +1,181 @@
+# PROJ-31: Self-Hosting auf Contabo (Produktion + Staging)
+
+## Status: Architected
+**Created:** 2026-12-04
+**Last Updated:** 2026-12-04
+
+## Dependencies
+- Betrifft die gesamte App (PROJ-1..30). Keine neue Funktion für die Runde, sondern ein Umzug der Infrastruktur.
+- Ersetzt den pausierten Entwurf `docs/production/vps-self-hosted.md` mit `Dockerfile`, `docker-compose.app.yml` und
+  `Caddyfile`. Der Entwurf wird in Phase 2/3 überarbeitet und nach `deploy/` verschoben.
+
+## Kontext & Ziel
+Heute läuft die App auf **Vercel** und **Supabase Cloud**. Künftig soll alles auf **einem eigenen Contabo-Server**
+laufen (Cloud VPS, 4 vCores, 8 GB RAM, Region „European Union“ = Rechenzentrum in Deutschland, Ubuntu 24.04 LTS):
+
+- **Produktion:** offizieller Supabase-Self-Hosting-Stack + Next.js-Container
+- **Staging:** zweiter, schlanker Supabase-Stack + eigener Next.js-Container, mit Mailpit statt echtem Mailversand
+- **Das bestehende Setup bleibt nutzbar,** bis die neue Instanz sauber läuft. Danach dient es noch 2–4 Wochen als
+  Rückfallebene.
+
+Entscheidungen des Nutzers (2026-12-04):
+1. **Domain:** `whizzky.melhar.de` (IONOS) mit `api.`, `staging.` und `api.staging.` darunter
+2. **Ausrollen:** Push auf `main` → Staging; Versions-Tag `v*` → Produktion
+3. **Staging-Daten:** nur Testdaten, keine Kopie der Produktion; alle Mails landen in Mailpit
+4. **Backups:** extern, verschlüsselt, per restic auf den IONOS-Webspace (SFTP vorhanden, bestätigt 2026-12-04)
+5. **Stack:** Produktion = offizielle Supabase-Compose-Datei **unverändert** (Anpassungen nur per Override-Datei);
+   Staging = dieselbe Datei, aber nur die nötigen Dienste gestartet
+
+## Zielbild
+
+```
+                          Contabo VPS (Ubuntu 24.04, Docker)
+Internet ──► Caddy (80/443, Let's Encrypt)
+              ├─ whizzky.melhar.de              ─► app-prod      (Next.js, Port 3000)
+              ├─ api.whizzky.melhar.de          ─► kong (prod)   ─► auth · rest · realtime · storage
+              ├─ staging.whizzky.melhar.de      ─► app-staging   (Next.js)
+              └─ api.staging.whizzky.melhar.de  ─► kong (staging)
+
+Nur über SSH-Tunnel (nicht öffentlich):
+  Studio prod/staging · Postgres prod (127.0.0.1:5432) · Postgres staging (127.0.0.1:5433) · Mailpit-Oberfläche
+
+Extern:  GitHub Actions baut die Images → GHCR → Server holt sie per SSH-Deploy
+         restic-Backup (täglich, verschlüsselt) → SFTP-Ziel
+         tfg-app-self.vercel.app  ─► leitet nach dem Umschalten auf whizzky.melhar.de weiter
+```
+
+Subdomain-Namen sind ein Vorschlag (`whizzky.melhar.de`). Im DNS bei IONOS genügt ein A-Record (und ggf. AAAA) für
+`whizzky` plus ein Wildcard-Record `*.whizzky` auf die Server-IP.
+
+**RAM-Budget (Schätzung):** Prod-Stack 2–3 GB · Staging-Stack 1–1,5 GB · 2 App-Container je ~250 MB · Caddy/Mailpit
+~100 MB · dazu 2 GB Swap. Gebaut wird **nicht** auf dem Server.
+
+**Verzeichnisse auf dem Server:**
+```
+/opt/whizzky/
+  proxy/            Caddy-Compose + Caddyfile + Mail-Vorlagen (statisch für GoTrue)
+  prod/supabase/    offizielle Supabase-docker/ + docker-compose.override.yml + .env (chmod 600)
+  prod/app/         compose für app-prod (Image aus GHCR) + .env
+  staging/supabase/ dito, eigener Compose-Projektname, eigene Secrets
+  staging/app/      compose für app-staging + Mailpit
+  backup/           restic-Skript + systemd-Timer
+```
+Jeder Stack bekommt einen eigenen Compose-Projektnamen (`whizzky-prod`, `whizzky-staging`) und eigene Netze. Caddy
+hängt in beiden Netzen. Öffentlich gebunden sind nur 80/443. Postgres hört nur auf `127.0.0.1`, weil **Docker ufw
+umgeht**: Ein veröffentlichter Port wäre trotz Firewall offen.
+
+## Änderungen im Repo
+
+| Bereich | Änderung |
+|---|---|
+| `next.config.ts` | `output: 'standalone'` nur bei `BUILD_STANDALONE=1`. So läuft `next start` für Playwright weiter |
+| `Dockerfile` | setzt `BUILD_STANDALONE=1`. Die `NEXT_PUBLIC_*`-Werte werden beim Build eingebacken, daher **je Umgebung ein eigenes Image** (`:staging`, `:prod-vX.Y.Z`) |
+| `deploy/` (neu) | `proxy/` (Caddy), `app/` (Compose je Umgebung), `supabase/` (Override-Dateien, `.env.example` je Umgebung), `backup/` (restic + Timer). `docker-compose.app.yml` und `Caddyfile` aus dem Wurzelverzeichnis wandern hierher |
+| `supabase/templates/` (neu) | Auth-Mail-Vorlagen (Einladung, Passwort-Reset, …) mit der `{{ .TokenHash }}`-Form aus dem Cloud-Dashboard, als Dateien. GoTrue lädt sie per URL, Caddy liefert sie intern aus |
+| `.github/workflows/` (neu) | `deploy-staging.yml` (Push auf `main`): Lint, Unit-Tests, Image bauen → GHCR → Server `pull` + `up -d`. `deploy-prod.yml` (Tag `v*`): dasselbe für Produktion |
+| `package.json` | `db:push:staging` / `db:push:prod` und `db:types` per `--db-url` über SSH-Tunnel statt `--project-id` |
+| `.env`-Dateien lokal | `.env.local` → **Staging** (Entwicklung, `test:rls`, E2E). Neu: `.env.production.local` → Produktion, nur für Wartungsskripte, mit ausdrücklichem Schalter |
+| `scripts/` | neu: `migrate-storage.mjs` (Fotos Cloud → neu), `verify-migration.mjs` (Zeilen- und Objektzahlen vergleichen). Bestehende Skripte wählen die Umgebung per `--env` |
+| `vercel.json` (erst beim Umschalten) | Weiterleitung von `tfg-app-self.vercel.app` → `whizzky.melhar.de` (301, Pfad bleibt) |
+| Doku | `docs/production/vps-self-hosted.md` wird zum Runbook. Angepasst werden außerdem CLAUDE.md (Tests gegen Staging, neuer DB-Ablauf), PRD (Constraints), `docs/maintenance.md` und CHANGELOG |
+
+## Phasen
+
+Jede Phase endet mit einem **Prüfpunkt**. Erst wenn er erfüllt ist, geht es weiter. Bis Phase 6 merkt die Runde
+nichts, die Produktion auf Vercel und Supabase Cloud läuft unverändert weiter.
+**Rollen:** Claude schreibt Configs, Skripte, Workflows und Runbook-Schritte und passt das Repo an. Der Nutzer führt
+die Befehle auf dem Server aus und bedient die Anbieter-Oberflächen (Contabo, IONOS-DNS, GitHub-Secrets).
+
+### Phase 0 – Vorbereitung
+- Contabo-Server bestellen (Ubuntu 24.04, Region EU), SSH-Schlüssel hinterlegen
+- DNS bei IONOS: `whizzky` + `*.whizzky` → Server-IP
+- Auth-Mail-Vorlagen und Auth-Einstellungen (Redirect-URLs, Ablaufzeiten) aus dem Supabase-Dashboard sichern
+- SFTP-Zugang des IONOS-Webspace für restic bereitlegen (eigener Ordner, eigener SSH-Schlüssel, falls möglich)
+- **Prüfpunkt:** `ssh` auf den Server klappt; `dig whizzky.melhar.de` zeigt die Server-IP
+
+### Phase 1 – Server einrichten und absichern
+- Eigener Nutzer statt root, SSH nur mit Schlüssel, `PermitRootLogin no`
+- ufw (22/80/443), fail2ban, `unattended-upgrades`, 2 GB Swap, Zeitzone/NTP
+- Docker + Compose-Plugin, separater `deploy`-Nutzer für GitHub Actions (nur Docker-Rechte)
+- **Prüfpunkt:** Root-Login und Passwort-Login abgewiesen; `docker run hello-world` läuft
+
+### Phase 2 – Supabase-Stacks und Proxy
+- Offizielles `supabase/docker` zweimal ablegen (Version festhalten), **alle Standard-Secrets neu erzeugen**
+  (JWT-Secret, anon/service-Key, Postgres-, Dashboard-Passwort), für Staging und Produktion verschieden
+- Override-Dateien: Ports nur auf `127.0.0.1`, Netze, `SITE_URL` und Redirect-URLs, SMTP (prod: Gmail wie bisher,
+  staging: Mailpit), Mail-Vorlagen per URL, auf Staging höhere Auth-Ratenlimits
+- Staging startet nur `db auth rest realtime storage kong meta studio`
+- Caddy mit beiden API-Subdomains, Studio und Mailpit nur über SSH-Tunnel
+- **Prüfpunkt:** `https://api.staging.whizzky.melhar.de/auth/v1/health` und dasselbe für prod antworten mit
+  gültigem Zertifikat; Studio per Tunnel erreichbar; von außen ist Port 5432 zu (`nmap`)
+
+### Phase 3 – App-Container und Ausrollen
+- Repo-Änderungen: `next.config.ts`, `Dockerfile`, `deploy/`, Workflows (siehe Tabelle)
+- GitHub: Secrets/Variablen je Umgebung (`NEXT_PUBLIC_*`, Service-Key, SMTP, SSH-Deploy-Schlüssel), GHCR-Zugriff
+- **Prüfpunkt:** Ein Push auf `main` landet automatisch auf `staging.whizzky.melhar.de`, und die Seite lädt
+
+### Phase 4 – Staging komplett grün
+- Alle 31 Migrationen per `db:push:staging` einspielen, `db:types` gegen Staging (Ergebnis darf sich nicht vom
+  heutigen `types.ts` unterscheiden)
+- `.env.local` auf Staging umstellen; `npm run test:rls` und `npm run test:e2e` gegen Staging
+- Testdaten und Admin-Konto per Skript anlegen, Einladung, Reset und Feedback in Mailpit prüfen, Fotos hochladen
+- Einen kompletten Tasting-Abend mit 2–3 Handys durchspielen: Live-Sync, Abschluss, Rangliste
+- **Prüfpunkt:** Alle Tests grün, Abend ohne Auffälligkeiten, RAM-Verbrauch gemessen (`docker stats`)
+
+### Phase 5 – Probeumzug in die neue Produktion
+- Dump aus Supabase Cloud mit der Supabase-CLI (`db dump`: Rollen, Schema, Daten), in die **leere** neue
+  Produktions-DB einspielen. Die Schemas `auth`, `public`, `storage` und `supabase_migrations` kommen mit, damit
+  später `db:push` weiß, welche Migrationen schon drin sind
+- Prüfen: Realtime-Publication, RLS-Policies, Rechte der RPCs, Bucket-Konfiguration
+- Fotos mit `migrate-storage.mjs` kopieren, Abgleich mit `verify-migration.mjs`
+- Produktions-App läuft unter `whizzky.melhar.de`, vorerst unangekündigt. Mit einem echten Konto anmelden: Passwörter
+  wandern mit, Sitzungen nicht
+- Backups einrichten (restic → SFTP, täglich; 7 tägliche, 4 wöchentliche, 6 monatliche Stände) und **einmal
+  testweise wiederherstellen**. Uptime-Monitor für App und API (z. B. UptimeRobot)
+- **Prüfpunkt:** Zahlen stimmen überein, Anmeldung und Archiv funktionieren, Wiederherstellung aus dem Backup getestet.
+  Danach wird die Probe-DB verworfen und der Ablauf beim echten Umschalten wiederholt
+
+### Phase 6 – Umschalten
+- Termin ohne Tasting, eine Woche vorher in der Runde ankündigen
+- Zeitfenster (~1 h): Runde nutzt die App nicht → frischer Dump → Einspielen → Fotos → Abgleich → Rauchtest
+- `vercel.json` mit Weiterleitung auf Vercel ausrollen; Eintrag auf `/neuigkeiten`: neue Adresse, einmal neu
+  anmelden, Homescreen-Icon neu anlegen
+- **Rückweg:** Solange auf dem neuen System nichts geschrieben wurde, genügt es, die Weiterleitung zurückzunehmen.
+  Danach würden neue Daten verloren gehen. Entscheidungsfenster daher bis vor das erste Tasting auf dem neuen System
+- **Prüfpunkt:** Erstes echtes Tasting auf dem neuen System ohne Probleme
+
+### Phase 7 – Aufräumen (nach 2–4 Wochen)
+- Letzten Dump aus Supabase Cloud archivieren, Projekt pausieren und dann löschen. Alte Keys und den Personal Access
+  Token widerrufen (offener Backlog-Punkt)
+- Vercel: nur die Weiterleitung behalten, Builds abschalten („Ignored Build Step“)
+- Doku und Konventionen final: CLAUDE.md, PRD, `docs/maintenance.md`, CHANGELOG, Backlog-Punkte
+  (Ratenlimit, E2E-Sharding, Supabase Advisors) neu bewerten
+
+## Risiken & offene Punkte
+- **`db:types` per `--db-url`** startet bei der Supabase-CLI evtl. einen Docker-Container auf dem lokalen Rechner.
+  Ohne Docker Desktop unter Windows läuft der Befehl stattdessen auf dem Server. Klären in Phase 4
+- **Sitzungen nach dem Umzug:** Neuer JWT-Secret → alle melden sich einmal neu an (akzeptiert). Den alten Secret zu
+  übernehmen, ginge nur bei Legacy-JWT-Keys und ist nicht geplant
+- **Leistung bei Contabo** schwankt stärker als bei anderen Anbietern. Für ~10 Nutzer unkritisch, in Phase 4 messen
+- **Einzelner Server = Single Point of Failure.** Abgefedert durch Backups mit getesteter Wiederherstellung und den
+  Uptime-Monitor. Kein Hochverfügbarkeits-Ziel
+- **Supabase-Updates** macht künftig der Nutzer: etwa vierteljährlich zuerst auf Staging, dann auf Produktion.
+  Ablauf kommt ins Runbook
+- **Mails:** GoTrue braucht für Produktion denselben Gmail-SMTP-Zugang wie die App. Gmail-Limits (~500/Tag) reichen
+
+## Akzeptanzkriterien
+- [ ] Angenommen, jemand ruft `whizzky.melhar.de` auf, dann lädt die App mit gültigem HTTPS-Zertifikat, und alle
+      Funktionen (Login, Bewertung mit Live-Sync, Ergebnisse, Fotos, Nachrichten, Feedback) funktionieren wie bisher
+- [ ] Angenommen, ein Mitglied hatte vor dem Umzug ein Konto, dann meldet es sich mit dem bisherigen Passwort an und
+      sieht alle alten Tastings, Bewertungen, Notizen, Fotos und seine Sammlung
+- [ ] Angenommen, jemand öffnet den alten Link `tfg-app-self.vercel.app/...`, dann landet er auf derselben Seite unter
+      der neuen Adresse
+- [ ] Angenommen, Code wird auf `main` gepusht, dann ist er ohne Handarbeit auf Staging. Bei einem Tag `v*` ist er
+      auf Produktion
+- [ ] Angenommen, auf Staging wird eine Mail ausgelöst, dann landet sie in Mailpit und nie bei einer echten Adresse
+- [ ] `npm run test:rls` und `npm run test:e2e` laufen gegen Staging, nicht gegen Produktion
+- [ ] Von außen sind nur Port 22, 80 und 443 erreichbar. Postgres, Studio und Mailpit nur über SSH-Tunnel
+- [ ] Ein tägliches, verschlüsseltes Backup liegt extern, und eine Wiederherstellung wurde erfolgreich getestet
+- [ ] Bis zum Umschalten bleibt das bestehende Setup auf Vercel und Supabase Cloud unverändert nutzbar
+
+<!-- Abschnitte für Umsetzung, QA und Deployment folgen in den jeweiligen Phasen -->

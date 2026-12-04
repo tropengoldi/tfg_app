@@ -45,10 +45,11 @@
 | PROJ-28 | Whisky-Fotos | Deployed | [PROJ-28-whisky-fotos.md](PROJ-28-whisky-fotos.md) | 2026-11-23 |
 | PROJ-29 | Steward-Bewertung durch Teilnehmer | Deployed | [PROJ-29-steward-bewertung.md](PROJ-29-steward-bewertung.md) | 2026-11-23 |
 | PROJ-30 | Feedback-Formular (Fehler & Wünsche) | Deployed | [PROJ-30-feedback-formular.md](PROJ-30-feedback-formular.md) | 2026-11-24 |
+| PROJ-31 | Self-Hosting auf Contabo (Produktion + Staging) | Architected | [PROJ-31-self-hosting-contabo.md](PROJ-31-self-hosting-contabo.md) | 2026-12-04 |
 
 <!-- Add features above this line -->
 
-## Next Available ID: PROJ-31
+## Next Available ID: PROJ-32
 
 ## Weitere Übersichten
 
