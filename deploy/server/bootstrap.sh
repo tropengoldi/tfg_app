@@ -13,6 +13,12 @@ set -eu
 ADMIN_USER=${ADMIN_USER:?ADMIN_USER setzen, z. B. ADMIN_USER=hermann sh bootstrap.sh}
 SWAP_SIZE=${SWAP_SIZE:-2G}
 
+# Ubuntu (adduser) erlaubt nur Kleinbuchstaben, Ziffern, - und _.
+printf '%s' "$ADMIN_USER" | grep -Eq '^[a-z][a-z0-9_-]{0,31}$' || {
+  echo "ADMIN_USER '$ADMIN_USER' ist ungültig: nur Kleinbuchstaben, Ziffern, - und _ (z. B. hermann)." >&2
+  exit 1
+}
+
 [ "$(id -u)" -eq 0 ] || { echo "Bitte als root ausführen." >&2; exit 1; }
 [ -s /root/.ssh/authorized_keys ] || { echo "/root/.ssh/authorized_keys ist leer – ohne Schlüssel sperrst du dich aus." >&2; exit 1; }
 
