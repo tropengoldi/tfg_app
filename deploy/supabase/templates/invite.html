@@ -1,27 +1,28 @@
 <!--
   PROJ-31: Auth-Mail "Einladung" (GoTrue lädt diese Datei per URL).
+  Text aus der Supabase-Cloud-Vorlage übernommen (Stand 2026-12-04).
   Der Link führt direkt in die App (token_hash-Form), nicht über /auth/v1/verify:
   so greift keine Redirect-Allowlist, und er funktioniert auf jedem Gerät.
-  Vor dem Umzug mit der gesicherten Vorlage aus dem Supabase-Dashboard abgleichen.
+  Betreff: GOTRUE_MAILER_SUBJECTS_INVITE in deploy/supabase/*.override.yml
 -->
 <!doctype html>
 <html lang="de">
   <body style="margin:0;padding:24px;background:#f6f1e9;font-family:Georgia,'Times New Roman',serif;color:#2b2118;">
     <div style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:12px;padding:28px;">
-      <h1 style="margin:0 0 16px;font-size:24px;color:#7a4a1c;">Willkommen bei Whizzky</h1>
+      <h2 style="margin:0 0 16px;font-size:24px;color:#7a4a1c;">Du wurdest eingeladen</h2>
       <p style="font-size:16px;line-height:1.5;">
-        Du bist in die Whisky-Runde eingeladen. Leg über den Button dein Passwort fest, dann bist du
-        beim nächsten Tasting dabei.
+        Du kannst dich sehr glücklich schätzen! Denn du wurdest gerade in den erlauchten Kreis der feinen Geister
+        eingeladen.
+      </p>
+      <p style="font-size:16px;line-height:1.5;">
+        Über die Tasting App „Whizzky“ organisieren wir unsere Tasting Runden und die Bewertungen während der
+        Events. Klicke bitte auf den folgenden Link, um die Einladung anzunehmen und einen Account einzurichten.
       </p>
       <p style="margin:28px 0;">
         <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite&next=/passwort-setzen"
            style="display:inline-block;background:#7a4a1c;color:#ffffff;text-decoration:none;padding:14px 22px;border-radius:8px;font-size:16px;">
-          Einladung annehmen
+          Zugang einrichten
         </a>
-      </p>
-      <p style="font-size:13px;line-height:1.5;color:#6b5a4a;">
-        Der Link gilt nur für kurze Zeit und nur einmal. Falls du diese Mail nicht erwartet hast, kannst du sie
-        einfach ignorieren.
       </p>
     </div>
   </body>
