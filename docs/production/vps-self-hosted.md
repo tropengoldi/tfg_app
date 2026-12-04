@@ -78,27 +78,50 @@ scp -r deploy <admin>@<ip>:/opt/whizzky/     # lokal
 
 ### 2.2 Produktion aufsetzen
 ```bash
-cd /opt/whizzky/prod
 curl -fsSL https://raw.githubusercontent.com/supabase/supabase/master/docker/setup.sh -o /tmp/supabase-setup.sh
+cd /opt/whizzky/prod
 sh /tmp/supabase-setup.sh --skip-deps -p supabase
 ```
-`setup.sh` holt die neueste Self-Hosting-Version (`.supabase-version`), fragt die URLs ab und erzeugt alle Secrets.
-Bei den URL-Fragen `https://api.whizzky.melhar.de` bzw. `https://whizzky.melhar.de` angeben.
+`setup.sh` holt das neueste Self-Hosting-Release (Stand 2026-12-04: `self-hosted/v0.8.6`), erzeugt alle Secrets
+und lädt die Images (einige GB, dauert ein paar Minuten). Antworten auf die Fragen:
 
-Danach in `/opt/whizzky/prod/supabase/.env` die Werte aus
-[`deploy/supabase/prod.env.example`](../../deploy/supabase/prod.env.example) setzen (vor allem `COMPOSE_FILE`,
-`SITE_URL`, `DISABLE_SIGNUP=true`, SMTP). Dann:
+| Frage | Antwort |
+|---|---|
+| `SUPABASE_PUBLIC_URL` | `https://api.whizzky.melhar.de` |
+| `API_EXTERNAL_URL` | Enter (Vorschlag übernehmen) |
+| `SITE_URL` | `https://whizzky.melhar.de` |
+| `PROXY_DOMAIN` | Enter (wird nicht genutzt, wir haben einen eigenen Caddy) |
+
+Die „Next steps“ mit `run.sh` am Ende **nicht** ausführen. Stattdessen die Whizzky-Werte übernehmen:
 ```bash
-chmod 600 .env
-grep -nE 'your-|this_password_is_insecure|your-tenant-id' .env   # darf nichts finden
-docker compose config >/dev/null && docker compose up -d
-docker compose ps                                                # alles "healthy"
+cp /opt/whizzky/deploy/supabase/prod.env.example /tmp/prod.env
+nano /tmp/prod.env          # nur den SMTP-Block ausfüllen (Gmail-Adresse + App-Passwort)
+sh /opt/whizzky/deploy/supabase/apply-env.sh /tmp/prod.env /opt/whizzky/prod/supabase/.env
+rm /tmp/prod.env
+```
+Starten und prüfen:
+```bash
+cd /opt/whizzky/prod/supabase
+grep -nE 'this_password_is_insecure|your-super-secret|your-32-character|your-encryption-key|your-gmail' .env  # darf nichts finden
+docker compose config --quiet && docker compose up -d
+docker compose ps           # nach 1–2 Minuten alles "healthy"
+rm .env.bak                 # Sicherung von apply-env.sh, wenn alles läuft
 ```
 
 ### 2.3 Staging aufsetzen
-Wie 2.2, aber in `/opt/whizzky/staging`, mit eigenem `setup.sh`-Lauf (eigene Secrets!) und den Werten aus
-[`deploy/supabase/staging.env.example`](../../deploy/supabase/staging.env.example). Edge Functions und Pooler
-starten dort nicht (Profil `disabled`), Mailpit läuft mit.
+Eigener `setup.sh`-Lauf, damit Staging eigene Secrets bekommt:
+```bash
+cd /opt/whizzky/staging
+sh /tmp/supabase-setup.sh --skip-deps -p supabase
+#   SUPABASE_PUBLIC_URL: https://api.staging.whizzky.melhar.de
+#   SITE_URL:            https://staging.whizzky.melhar.de   (Rest: Enter)
+sh /opt/whizzky/deploy/supabase/apply-env.sh /opt/whizzky/deploy/supabase/staging.env.example /opt/whizzky/staging/supabase/.env
+cd /opt/whizzky/staging/supabase
+docker compose config --quiet && docker compose up -d
+docker compose ps           # Functions und Pooler fehlen absichtlich, Mailpit ist dabei
+rm .env.bak
+```
+Staging braucht keine echten SMTP-Daten, alle Mails gehen an Mailpit.
 
 ### 2.4 Proxy starten
 ```bash
