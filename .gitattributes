@@ -1,0 +1,8 @@
+# PROJ-31: Alles, was auf den Linux-Server kopiert wird, behält LF-Zeilenenden,
+# auch bei core.autocrlf=true unter Windows (CRLF bricht Shell-Skripte und
+# kann Compose-/Caddy-Dateien stören).
+deploy/** text eol=lf
+*.sh text eol=lf
+Dockerfile text eol=lf
+.dockerignore text eol=lf
+.github/** text eol=lf
