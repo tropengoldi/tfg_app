@@ -89,8 +89,8 @@ die Befehle auf dem Server aus und bedient die Anbieter-Oberflächen (Contabo, I
 ### Phase 0 – Vorbereitung
 - Contabo-Server bestellen (Ubuntu 24.04, Region EU), SSH-Schlüssel hinterlegen
 - DNS bei IONOS: `whizzky` + `*.whizzky` → Server-IP
-- Auth-Mail-Vorlagen und Auth-Einstellungen (Redirect-URLs, Ablaufzeiten) aus dem Supabase-Dashboard sichern
-- SFTP-Zugang des IONOS-Webspace für restic bereitlegen (eigener Ordner, eigener SSH-Schlüssel, falls möglich)
+- A(Redirect-URLs, Ablaufzeiten) aus dem Supabase-Dashboard sichern
+- SFTP-Zugang des IONOS-Webspace für restic beruth-Mail-Vorlagen und Auth-Einstellungen eitlegen (eigener Ordner, eigener SSH-Schlüssel, falls möglich)
 - **Prüfpunkt:** `ssh` auf den Server klappt; `dig whizzky.melhar.de` zeigt die Server-IP
 
 ### Phase 1 – Server einrichten und absichern
@@ -214,5 +214,16 @@ Gebaut, während der Nutzer Phase 0 erledigt. Auf einem Server noch nicht getest
 
 **Noch offen (Phase 4+):** `db:push`/`db:types` per `--db-url`, Umstellung von `.env.local` auf Staging,
 Umzugsskripte (`migrate-storage.mjs`, `verify-migration.mjs`), Anpassung von CLAUDE.md/PRD/maintenance.md.
+
+## Fortschritt auf dem Server
+
+- **2026-12-04 Phase 0 ✅** Contabo-Server (77.216.194.26, IPv6 2a02:c207:3021:5334::1), DNS für alle vier Namen
+  (A + AAAA), Auth-Vorlagen und -Einstellungen aus Supabase Cloud übernommen, SFTP-Benutzer auf dem Webspace
+  (nur Passwort → Backup über rclone, Variante B).
+- **2026-12-04 Phase 1 ✅** `bootstrap.sh` gelaufen (Admin `hermann`). Fund: Benutzername muss klein geschrieben
+  sein → Prüfung im Skript ergänzt. Compose v5.8.1, IPv6 funktioniert, ufw aktiv.
+- **2026-12-05 Phase 2 ✅** Produktion (12 Container) und Staging (11, ohne Functions/Pooler, mit Mailpit) mit
+  Supabase `self-hosted/v0.8.6` gesund. Caddy hat Zertifikate für alle vier Namen, `/auth/v1/health` antwortet auf
+  beiden APIs, die API-Wurzel liefert 404.
 
 <!-- Abschnitte für QA und Deployment folgen in den jeweiligen Phasen -->
