@@ -73,6 +73,10 @@ jobs:
             eval "val=\$$v"
             [ -n "$val" ] || { echo "::error::Variable $v fehlt"; exit 1; }
           done
+          case "$KEY" in *[[:space:]]*) echo "::error::NEXT_PUBLIC_SUPABASE_ANON_KEY enthält Leerzeichen/Zeilenumbrüche"; exit 1 ;; esac
+          # Der Key wird ins Image eingebacken: vorher prüfen, ob das API-Gateway ihn annimmt.
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H "apikey: $KEY" "$URL/auth/v1/settings")
+          [ "$code" = "200" ] || { echo "::error::API $URL lehnt NEXT_PUBLIC_SUPABASE_ANON_KEY ab (HTTP $code), Key prüfen"; exit 1; }
 
       - uses: docker/setup-buildx-action@v3
 
