@@ -232,5 +232,16 @@ Umzugsskripte (`migrate-storage.mjs`, `verify-migration.mjs`), Anpassung von CLA
   SSH-Tunnel, `scripts/db-types.mjs` über den postgres-meta-Container per SSH, ohne lokales Docker). Alte Wege als
   `db:push:cloud`/`db:types:cloud`. Wartungsskripte akzeptieren die neuen API-Adressen. Mailpit-SMTP per Tunnel
   für lokale App-Mails.
+- **2026-12-05 Phase 4 (Tests) ✅** 31 Migrationen auf Staging fehlerfrei. Typen gegen Staging inhaltlich identisch
+  (nur Format des neueren postgres-meta: `ComputedFields`, `Record<PropertyKey, never>`, `total_points` beim
+  Schreiben `never`). `npm run test:rls`: **252/252 in einem Durchlauf**, kein Auth-Ratenlimit mehr. E2E gegen
+  Staging grün (Chromium + Mobile Safari, `--workers=1`; 1 Wackler in PROJ-5 „Tastings-Tab“, im Retry grün).
+  Funde:
+  - E2E brauchen das Admin-Konto → `npm run db:seed` gehört zum Aufsetzen von Staging.
+  - Staging-GoTrue verweigerte SMTP-Login zu Mailpit („unencrypted connection“) → Staging ohne SMTP-Anmeldung.
+  - Abgeschnittener Anon-Key in der GitHub-Variable landete unbemerkt im Image → Login im Browser scheiterte am
+    Gateway. Der Workflow prüft den Key jetzt vor dem Build gegen die API.
+  - `db:types` braucht das Windows-OpenSSH (nur das kennt den ssh-agent) → im Skript fest eingestellt.
+  - Offen: Handtests (Einladung, Reset, Nachricht, Feedback, Foto, Probeabend mit mehreren Handys, RAM messen).
 
 <!-- Abschnitte für QA und Deployment folgen in den jeweiligen Phasen -->
