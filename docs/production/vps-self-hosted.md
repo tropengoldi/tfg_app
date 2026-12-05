@@ -147,7 +147,7 @@ http://localhost:8000 (Zugang: `DASHBOARD_USERNAME`/`DASHBOARD_PASSWORD` aus der
 cp /opt/whizzky/deploy/app/app.env.example /opt/whizzky/prod/app.env
 cp /opt/whizzky/deploy/app/app.env.example /opt/whizzky/staging/app.env
 # Werte eintragen (Keys aus der jeweiligen supabase/.env), Staging: Block unten verwenden
-chgrp deploy /opt/whizzky/*/app.env && chmod 640 /opt/whizzky/*/app.env
+sudo chgrp deploy /opt/whizzky/*/app.env && chmod 640 /opt/whizzky/*/app.env
 ```
 
 ### 3.2 Zugriff auf die Images (GHCR)
