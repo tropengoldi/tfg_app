@@ -41,6 +41,10 @@ services:
       GOTRUE_MAILER_TEMPLATES_RECOVERY: http://mail-templates/recovery.html
       GOTRUE_MAILER_SUBJECTS_INVITE: '[Staging] Whizzky Tasting App - du wurdest eingeladen'
       GOTRUE_MAILER_SUBJECTS_RECOVERY: '[Staging] Whizzky: Passwort zurücksetzen'
+      # Mailpit ohne Anmeldung: GoTrue verweigert SMTP-Login über unverschlüsselte
+      # Verbindungen ("unencrypted connection"), mit leerem Benutzer meldet es sich nicht an.
+      GOTRUE_SMTP_USER: ''
+      GOTRUE_SMTP_PASS: ''
       GOTRUE_MAILER_OTP_EXP: '3600'
       GOTRUE_PASSWORD_MIN_LENGTH: '6'
       # Pro 5 Minuten bzw. Stunde; Standardwerte bremsen die Testsuiten aus.
