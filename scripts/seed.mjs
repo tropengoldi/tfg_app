@@ -31,10 +31,10 @@ const testEmail = process.env.SEED_TEST_EMAIL || 'test.teilnehmer@example.com'
 
 const problems = []
 if (!url) problems.push('NEXT_PUBLIC_SUPABASE_URL fehlt')
-else if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url))
+else if (!/^https:\/\/([a-z0-9-]+\.supabase\.co|api\.(staging\.)?whizzky\.melhar\.de)$/.test(url))
   problems.push(
     `NEXT_PUBLIC_SUPABASE_URL sieht falsch aus: "${url}"\n` +
-      '    erwartet: https://<project-ref>.supabase.co  (kein Slash/Pfad am Ende)',
+      '    erwartet: https://<project-ref>.supabase.co oder https://api.(staging.)whizzky.melhar.de (ohne Slash am Ende)',
   )
 if (!serviceKey) problems.push('SUPABASE_SERVICE_ROLE_KEY fehlt')
 else if (serviceKey.split('.').length !== 3)

@@ -225,5 +225,12 @@ Umzugsskripte (`migrate-storage.mjs`, `verify-migration.mjs`), Anpassung von CLA
 - **2026-12-05 Phase 2 ✅** Produktion (12 Container) und Staging (11, ohne Functions/Pooler, mit Mailpit) mit
   Supabase `self-hosted/v0.8.6` gesund. Caddy hat Zertifikate für alle vier Namen, `/auth/v1/health` antwortet auf
   beiden APIs, die API-Wurzel liefert 404.
+- **2026-12-05 Phase 3 ✅** GitHub-Action baut das Image und rollt per erzwungenem SSH-Befehl auf Staging aus,
+  `staging.whizzky.melhar.de/login` erreichbar. Funde: `chgrp` auf `app.env` braucht `sudo`; GHCR verlangt einen
+  klassischen Token (`read:packages`).
+- **2026-12-05 Phase 4 vorbereitet:** `db:push`/`db:types` zeigen jetzt auf Staging (`scripts/db-push.mjs` über
+  SSH-Tunnel, `scripts/db-types.mjs` über den postgres-meta-Container per SSH, ohne lokales Docker). Alte Wege als
+  `db:push:cloud`/`db:types:cloud`. Wartungsskripte akzeptieren die neuen API-Adressen. Mailpit-SMTP per Tunnel
+  für lokale App-Mails.
 
 <!-- Abschnitte für QA und Deployment folgen in den jeweiligen Phasen -->

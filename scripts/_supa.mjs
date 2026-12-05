@@ -16,7 +16,8 @@ export function serviceClient() {
   const key = clean(process.env.SUPABASE_SERVICE_ROLE_KEY).replace(/\s+/g, '')
 
   const problems = []
-  if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url))
+  // Supabase Cloud oder die eigenen Stacks (PROJ-31)
+  if (!/^https:\/\/([a-z0-9-]+\.supabase\.co|api\.(staging\.)?whizzky\.melhar\.de)$/.test(url))
     problems.push(`NEXT_PUBLIC_SUPABASE_URL sieht falsch aus: "${url}"`)
   if (key.split('.').length !== 3)
     problems.push('SUPABASE_SERVICE_ROLE_KEY ist kein gültiges JWT (nicht 3 Teile)')

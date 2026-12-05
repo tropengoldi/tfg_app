@@ -30,7 +30,7 @@ const newPassword = process.env.NEW_ADMIN_PASSWORD ?? ''
 
 const problems = []
 if (!url) problems.push('NEXT_PUBLIC_SUPABASE_URL fehlt')
-else if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url))
+else if (!/^https:\/\/([a-z0-9-]+\.supabase\.co|api\.(staging\.)?whizzky\.melhar\.de)$/.test(url))
   problems.push(`NEXT_PUBLIC_SUPABASE_URL sieht falsch aus: "${url}"`)
 if (!serviceKey) problems.push('SUPABASE_SERVICE_ROLE_KEY fehlt')
 else if (serviceKey.split('.').length !== 3)

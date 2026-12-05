@@ -26,11 +26,26 @@
   backup/            restic.env + restic.password (nur root)
 ```
 
-**Tunnel für alles auf einmal** (in einem eigenen Terminal offen lassen):
-```bash
-ssh -N -L 8000:127.0.0.1:8000 -L 8100:127.0.0.1:8100 \
-       -L 5432:127.0.0.1:5432 -L 5433:127.0.0.1:5433 \
-       -L 8025:127.0.0.1:8025 <admin>@<ip>
+**SSH-Einträge** in `%USERPROFILE%\.ssh\config` (Windows) bzw. `~/.ssh/config`:
+```
+Host whizzky
+    HostName 77.216.194.26
+    User hermann
+    IdentityFile ~/.ssh/id_ed25519
+
+# Tunnel für Entwicklung und Verwaltung:  ssh -N whizzky-tunnel  (Fenster offen lassen)
+Host whizzky-tunnel
+    HostName 77.216.194.26
+    User hermann
+    IdentityFile ~/.ssh/id_ed25519
+    LocalForward 8000 127.0.0.1:8000   # Studio Produktion
+    LocalForward 8100 127.0.0.1:8100   # Studio Staging
+    LocalForward 5432 127.0.0.1:5432   # Postgres Produktion
+    LocalForward 5433 127.0.0.1:5433   # Postgres Staging
+    LocalForward 8025 127.0.0.1:8025   # Mailpit-Postfach
+    LocalForward 1025 127.0.0.1:1025   # Mailpit-SMTP (lokale App-Mails)
+    ExitOnForwardFailure yes
+    ServerAliveInterval 30
 ```
 Belegt bei dir lokal schon etwas einen dieser Ports, links einen anderen wählen (z. B. `-L 15432:127.0.0.1:5432`).
 
@@ -192,8 +207,38 @@ cat /opt/whizzky/prod/deploy-history.log
 ```
 
 ## Phase 4 – Staging komplett grün
-_Wird ausgearbeitet, sobald Phase 3 steht:_ Migrationen per `--db-url` einspielen (Tunnel auf 5433),
-`db:types` gegen Staging, `.env.local` auf Staging umstellen, `test:rls` und E2E, Abend mit mehreren Handys.
+
+### 4.1 Mailpit-SMTP freigeben (einmalig)
+Nach `scp -r deploy …` auf dem Server: `cd /opt/whizzky/staging/supabase && docker compose up -d`
+(übernimmt den neuen Port 1025 von Mailpit).
+
+### 4.2 `.env.local` auf Staging umstellen
+Alte Werte sichern (`.env.local` → `.env.cloud.local`, ebenfalls gitignored), dann `.env.local` nach
+[`.env.local.example`](../../.env.local.example) mit den Staging-Werten füllen:
+```bash
+grep -E '^(ANON_KEY|SERVICE_ROLE_KEY|POSTGRES_PASSWORD)=' /opt/whizzky/staging/supabase/.env   # auf dem Server
+```
+`FEEDBACK_EMAIL` beliebig (landet in Mailpit). Vercel bleibt unverändert auf Supabase Cloud.
+
+### 4.3 Migrationen und Typen
+Tunnel offen (`ssh -N whizzky-tunnel`), dann im Repo:
+```bash
+npm run db:push -- --dry-run   # zeigt die 31 Migrationen
+npm run db:push
+npm run db:types && git diff --stat src/lib/supabase/types.ts   # sollte (fast) leer sein
+```
+
+### 4.4 Testdaten, Tests, Probeabend
+```bash
+npm run db:seed          # Admin- und Testkonto auf Staging
+npm run test:rls
+npm run test:e2e
+```
+Danach auf https://staging.whizzky.melhar.de: Einladung und Passwort-Reset (Mails in Mailpit, http://localhost:8025),
+Fotos hochladen, einen Abend mit 2–3 Handys durchspielen, `docker stats --no-stream` auf dem Server.
+
+**Übergangsregel bis zum Umschalten:** Neue Migrationen gehen nach Staging (`db:push`) **und** in die Cloud
+(`db:push:cloud`), sonst fehlen sie der Live-App. Besser: bis zum Umschalten keine Features mit Migrationen.
 
 ## Phase 5 – Probeumzug, Backups
 _Wird ausgearbeitet:_ Dump aus Supabase Cloud → neue Produktion, Fotos kopieren, Abgleich.
