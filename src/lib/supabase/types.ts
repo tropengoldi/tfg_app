@@ -34,6 +34,7 @@ export type Database = {
           updated_at: string
           value_note: string | null
         }
+        ComputedFields: never
         Insert: {
           age_label?: string | null
           created_at?: string
@@ -111,6 +112,7 @@ export type Database = {
           updated_at: string
           whisky_id: string
         }
+        ComputedFields: never
         Insert: {
           event_id: string
           group_no: number
@@ -176,6 +178,7 @@ export type Database = {
           event_id: string
           profile_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           event_id: string
@@ -223,6 +226,7 @@ export type Database = {
           id: number
           profile_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: never
@@ -256,6 +260,7 @@ export type Database = {
           message_id: string
           profile_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           message_id: string
@@ -298,6 +303,7 @@ export type Database = {
           id: string
           sender_id: string
         }
+        ComputedFields: never
         Insert: {
           body: string
           created_at?: string
@@ -367,6 +373,7 @@ export type Database = {
           show_whisky_count: boolean
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           bio?: string | null
@@ -428,6 +435,7 @@ export type Database = {
           updated_at: string
           whisky_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           event_id: string
@@ -436,7 +444,7 @@ export type Database = {
           notes?: string | null
           profile_id: string
           taste_points: number
-          total_points?: number | null
+          total_points?: never
           updated_at?: string
           whisky_id: string
         }
@@ -448,7 +456,7 @@ export type Database = {
           notes?: string | null
           profile_id?: string
           taste_points?: number
-          total_points?: number | null
+          total_points?: never
           updated_at?: string
           whisky_id?: string
         }
@@ -526,6 +534,7 @@ export type Database = {
           score: number
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           comment?: string | null
           event_id: string
@@ -591,6 +600,7 @@ export type Database = {
           theme: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           closed_at?: string | null
           created_at?: string
@@ -680,6 +690,7 @@ export type Database = {
           id: string
           position: number
         }
+        ComputedFields: never
         Insert: {
           event_id: string
           id?: string
@@ -727,6 +738,7 @@ export type Database = {
           video_url: string | null
           whisky_id: string
         }
+        ComputedFields: never
         Insert: {
           abv?: number | null
           age_years?: number | null
@@ -824,6 +836,7 @@ export type Database = {
           updated_at: string
           whisky_id: string
         }
+        ComputedFields: never
         Insert: {
           event_id: string
           profile_id: string
@@ -900,6 +913,7 @@ export type Database = {
           winner_rating_count: number | null
           winner_whisky_id: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "tasting_events_helper_id_fkey"
@@ -946,6 +960,7 @@ export type Database = {
           show_tasting_count: boolean | null
           show_whisky_count: boolean | null
         }
+        ComputedFields: never
         Insert: {
           bio?: never
           display_name?: string | null
@@ -986,6 +1001,7 @@ export type Database = {
           score: number | null
           steward_id: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "steward_scores_event_id_fkey"
@@ -1053,6 +1069,7 @@ export type Database = {
           video_url: string | null
           whisky_id: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "whiskies_event_id_fkey"
@@ -1095,6 +1112,7 @@ export type Database = {
           total_points: number | null
           whisky_id: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "ratings_event_id_fkey"
@@ -1173,6 +1191,7 @@ export type Database = {
           whisky_id: string | null
           whisky_name: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "winner_tips_event_id_fkey"
@@ -1237,7 +1256,7 @@ export type Database = {
         Returns: string
       }
       admin_list_events: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           event_date: string
           helper_id: string
@@ -1255,7 +1274,7 @@ export type Database = {
         }[]
       }
       admin_list_members: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           display_name: string
           email: string
@@ -1305,8 +1324,8 @@ export type Database = {
         Returns: Database["public"]["Enums"]["event_status"]
       }
       event_visible: { Args: { p_event: string }; Returns: boolean }
-      is_active_member: { Args: never; Returns: boolean }
-      is_admin: { Args: never; Returns: boolean }
+      is_active_member: { Args: Record<PropertyKey, never>; Returns: boolean }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_event_closed: { Args: { p_event: string }; Returns: boolean }
       is_event_helper: { Args: { p_event: string }; Returns: boolean }
       is_event_host: { Args: { p_event: string }; Returns: boolean }
@@ -1332,7 +1351,10 @@ export type Database = {
         Args: { p_body: string; p_event_id?: string; p_recipient_ids: string[] }
         Returns: string
       }
-      register_feedback: { Args: never; Returns: undefined }
+      register_feedback: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       remove_whisky: { Args: { p_whisky: string }; Returns: undefined }
       resolve_message_recipients: {
         Args: { p_event_id?: string; p_recipient_ids: string[] }
@@ -1430,7 +1452,7 @@ export type Database = {
         }
         Returns: undefined
       }
-      viewer_sees_tests: { Args: never; Returns: boolean }
+      viewer_sees_tests: { Args: Record<PropertyKey, never>; Returns: boolean }
       whisky_photo_object_ok: {
         Args: { p_name: string; p_op: string }
         Returns: boolean

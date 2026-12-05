@@ -12,7 +12,7 @@
  * ~/.ssh/config). Der Schlüssel sollte im ssh-agent geladen sein.
  */
 import { spawnSync } from 'node:child_process'
-import { writeFileSync } from 'node:fs'
+import { existsSync, writeFileSync } from 'node:fs'
 
 const sshHost = process.env.DB_TYPES_SSH || 'whizzky'
 const container = process.env.DB_TYPES_CONTAINER || 'whizzky-staging-meta'
@@ -35,7 +35,13 @@ fetch('http://localhost:8080/generators/typescript?' + q)
   .catch((e) => { console.error(e.message); process.exit(1) })
 `
 
-const res = spawnSync('ssh', [sshHost, 'docker', 'exec', '-i', container, 'node', '-'], {
+// Unter Windows das System-OpenSSH nehmen: nur das nutzt den Windows-ssh-agent
+// (das ssh aus Git Bash kennt ihn nicht und fragt nach der Passphrase).
+const winSsh = 'C:\\Windows\\System32\\OpenSSH\\ssh.exe'
+const sshBin =
+  process.env.DB_TYPES_SSH_BIN || (process.platform === 'win32' && existsSync(winSsh) ? winSsh : 'ssh')
+
+const res = spawnSync(sshBin, [sshHost, 'docker', 'exec', '-i', container, 'node', '-'], {
   input: remoteScript,
   encoding: 'utf8',
   maxBuffer: 20 * 1024 * 1024,
