@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 
+import { appUrl } from '@/lib/app-url'
 import { createClient } from '@/lib/supabase/server'
 
 /**
@@ -13,7 +14,7 @@ async function signOutAndRedirect(request: NextRequest, reasonParam?: string | n
   const supabase = await createClient()
   await supabase.auth.signOut()
 
-  const target = new URL('/login', request.url)
+  const target = appUrl('/login', request.url)
   target.searchParams.set('reason', reasonParam === 'deactivated' ? 'deactivated' : 'signed-out')
   return NextResponse.redirect(target, { status: 303 })
 }

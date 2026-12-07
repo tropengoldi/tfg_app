@@ -1,6 +1,7 @@
 import { type EmailOtpType } from '@supabase/supabase-js'
 import { NextResponse, type NextRequest } from 'next/server'
 
+import { appUrl } from '@/lib/app-url'
 import { safeInternalPath } from '@/lib/safe-redirect'
 import { createClient } from '@/lib/supabase/server'
 
@@ -26,11 +27,13 @@ export async function GET(request: NextRequest) {
 
   if (code) {
     const { error } = await supabase.auth.exchangeCodeForSession(code)
-    if (!error) return NextResponse.redirect(new URL(next, request.url))
+    if (!error) return NextResponse.redirect(appUrl(next, request.url))
+    console.error('[auth/confirm] exchangeCodeForSession:', error.message)
   } else if (tokenHash && type) {
     const { error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash })
-    if (!error) return NextResponse.redirect(new URL(next, request.url))
+    if (!error) return NextResponse.redirect(appUrl(next, request.url))
+    console.error('[auth/confirm] verifyOtp:', type, error.message)
   }
 
-  return NextResponse.redirect(new URL('/passwort-setzen?fehler=link', request.url))
+  return NextResponse.redirect(appUrl('/passwort-setzen?fehler=link', request.url))
 }
