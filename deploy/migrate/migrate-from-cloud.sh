@@ -50,7 +50,10 @@ trap cleanup EXIT
 trap 'exit 1' INT TERM
 
 # Passwort als .pgpass in den Container legen statt auf die Kommandozeile (sonst in `ps` sichtbar).
-printf '%s:%s:*:%s:%s\n' "$CLOUD_DB_HOST" "$CLOUD_DB_PORT" "$CLOUD_DB_USER" "$CLOUD_DB_PASSWORD" |
+# In .pgpass haben ':' und '\' Sonderbedeutung und werden mit '\' maskiert.
+pgpass_escape() { printf '%s' "$1" | sed -e 's/[\\:]/\\&/g'; }
+printf '%s:%s:*:%s:%s\n' "$CLOUD_DB_HOST" "$CLOUD_DB_PORT" "$(pgpass_escape "$CLOUD_DB_USER")" \
+  "$(pgpass_escape "$CLOUD_DB_PASSWORD")" |
   docker exec -i "$DB" sh -c 'umask 077 && cat > /tmp/.cloud-pgpass'
 
 # Quelle (Supabase Cloud) und Ziel (Produktion), beide mit den Werkzeugen aus dem DB-Container.
