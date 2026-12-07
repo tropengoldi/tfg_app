@@ -152,8 +152,8 @@ die Befehle auf dem Server aus und bedient die Anbieter-Oberflächen (Contabo, I
   (Ratenlimit, E2E-Sharding, Supabase Advisors) neu bewerten
 
 ## Risiken & offene Punkte
-- **`db:types` per `--db-url`** startet bei der Supabase-CLI evtl. einen Docker-Container auf dem lokalen Rechner.
-  Ohne Docker Desktop unter Windows läuft der Befehl stattdessen auf dem Server. Klären in Phase 4
+- ~~**`db:types` per `--db-url`**~~ Geklärt in Phase 4: `db:types` läuft über den postgres-meta-Container auf dem
+  Server, ohne lokales Docker
 - **Sitzungen nach dem Umzug:** Neuer JWT-Secret → alle melden sich einmal neu an (akzeptiert). Den alten Secret zu
   übernehmen, ginge nur bei Legacy-JWT-Keys und ist nicht geplant
 - **Leistung bei Contabo** schwankt stärker als bei anderen Anbietern. Für ~10 Nutzer unkritisch, in Phase 4 messen
@@ -242,6 +242,15 @@ Umzugsskripte (`migrate-storage.mjs`, `verify-migration.mjs`), Anpassung von CLA
   - Abgeschnittener Anon-Key in der GitHub-Variable landete unbemerkt im Image → Login im Browser scheiterte am
     Gateway. Der Workflow prüft den Key jetzt vor dem Build gegen die API.
   - `db:types` braucht das Windows-OpenSSH (nur das kennt den ssh-agent) → im Skript fest eingestellt.
-  - Offen: Handtests (Einladung, Reset, Nachricht, Feedback, Foto, Probeabend mit mehreren Handys, RAM messen).
+- **2026-12-07 Phase 4 (Handtests) ✅** Einladung, Passwort zurücksetzen, Nachricht, Feedback und Foto-Upload über
+  Mailpit bzw. im Browser geprüft; Probeabend mit mehreren Handys (Live-Sync, Abschluss, Rangliste) ohne
+  Auffälligkeiten. RAM: 3,1 von 7,8 GB belegt (beide Stacks, Staging-App), 4,7 GB verfügbar. Funde:
+  - Route-Handler leiteten hinter dem Proxy auf `https://0.0.0.0:3000/…` um (Abmelden, Einladungslink), weil
+    `request.url` die Container-Adresse enthält → neues `src/lib/app-url.ts` baut Ziele aus
+    `NEXT_PUBLIC_SITE_URL` (nicht aus dem Host-Header). Die Middleware (`src/proxy.ts`) war nicht betroffen, sie
+    antwortet mit relativen `Location`-Headern.
+  - Das vermeintliche „`fehler=link`“ bei der Einladung war ein zweiter Klick auf den bereits eingelösten Link
+    (GoTrue: `otp_expired`); der erste Klick war erfolgreich, nur die Weiterleitung kaputt. `auth/confirm`
+    protokolliert Fehlschläge jetzt mit Grund.
 
 <!-- Abschnitte für QA und Deployment folgen in den jeweiligen Phasen -->
