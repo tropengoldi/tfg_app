@@ -43,25 +43,26 @@ esac
 WORK=$(mktemp -d /tmp/whizzky-migrate.XXXXXX)
 chmod 700 "$WORK"
 cleanup() {
-  docker exec "$DB" rm -f /tmp/.cloud-pgpass >/dev/null 2>&1 || true
   rm -rf "$WORK"
 }
 trap cleanup EXIT
 trap 'exit 1' INT TERM
 
-# Passwort als .pgpass in den Container legen statt auf die Kommandozeile (sonst in `ps` sichtbar).
-# In .pgpass haben ':' und '\' Sonderbedeutung und werden mit '\' maskiert.
-pgpass_escape() { printf '%s' "$1" | sed -e 's/[\\:]/\\&/g'; }
-printf '%s:%s:*:%s:%s\n' "$CLOUD_DB_HOST" "$CLOUD_DB_PORT" "$(pgpass_escape "$CLOUD_DB_USER")" \
-  "$(pgpass_escape "$CLOUD_DB_PASSWORD")" |
-  docker exec -i "$DB" sh -c 'umask 077 && cat > /tmp/.cloud-pgpass'
+# Zugang über eine Env-Datei an `docker exec` geben: steht so nicht auf der Kommandozeile (sonst in `ps`
+# sichtbar) und liegt nur im 700er-Arbeitsordner. (Eine .pgpass im Container nahm der Pooler nicht an.)
+umask 077
+cat > "$WORK/cloud.pgenv" <<EOF
+PGHOST=$CLOUD_DB_HOST
+PGPORT=$CLOUD_DB_PORT
+PGUSER=$CLOUD_DB_USER
+PGPASSWORD=$CLOUD_DB_PASSWORD
+PGDATABASE=postgres
+PGSSLMODE=require
+EOF
+umask 022
 
 # Quelle (Supabase Cloud) und Ziel (Produktion), beide mit den Werkzeugen aus dem DB-Container.
-src() {
-  docker exec -i -e PGPASSFILE=/tmp/.cloud-pgpass -e PGSSLMODE=require \
-    -e PGHOST="$CLOUD_DB_HOST" -e PGPORT="$CLOUD_DB_PORT" -e PGUSER="$CLOUD_DB_USER" -e PGDATABASE=postgres \
-    "$DB" "$@"
-}
+src() { docker exec -i --env-file "$WORK/cloud.pgenv" "$DB" "$@"; }
 src_sql() { src psql -X -v ON_ERROR_STOP=1 -tA "$@"; }
 dst_sql() { docker exec -i "$DB" psql -X -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -tA "$@"; }
 
@@ -105,7 +106,7 @@ for t in users identities; do
                order by ordinal_position" > "$WORK/cols-dst-$t.txt"
   cols=$(grep -Fxf "$WORK/cols-src-$t.txt" "$WORK/cols-dst-$t.txt" | sed 's/.*/"&"/' | paste -sd, -)
   dropped=$(grep -Fvxf "$WORK/cols-dst-$t.txt" "$WORK/cols-src-$t.txt" | paste -sd' ' - || true)
-  [ -z "$dropped" ] || echo "  auth.$t: nur in Cloud, wird ausgelassen: $dropped"
+  [ -z "$dropped" ] || echo "  auth.$t: ausgelassen (im Ziel berechnet oder nicht vorhanden): $dropped"
   echo "COPY auth.$t ($cols) FROM stdin;" >> "$WORK/load.sql"
   src_sql -c "COPY (select $cols from auth.$t) TO STDOUT" >> "$WORK/load.sql"
   printf '\\.\n' >> "$WORK/load.sql"

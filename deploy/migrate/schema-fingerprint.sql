@@ -2,6 +2,10 @@
 -- Läuft gegen Supabase Cloud und gegen die neue Produktion; migrate-from-cloud.sh vergleicht beide.
 -- Hinweis: Bei unterschiedlichen Postgres-Hauptversionen können sich die Hashes von Sichten und
 -- Policy-Bedingungen allein durch die Formatierung unterscheiden → dann von Hand ansehen.
+-- Leerer Suchpfad: Sonst schreibt Postgres z. B. `uid()` statt `auth.uid()`, je nachdem, mit welchem
+-- Benutzer man verbunden ist, und die Hashes unterscheiden sich ohne echten Unterschied.
+\set QUIET 1
+set search_path = '';
 select line from (
   select 'table public.' || tablename || ' rls=' || rowsecurity as line
     from pg_tables where schemaname = 'public'
