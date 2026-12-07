@@ -114,11 +114,23 @@ Inhalt nicht gespeichert, max. 5 pro Stunde je Person über eine Zähler-Tabelle
 `FEEDBACK_DRY_RUN=1`) am 2026-11-24 als `v1.19.0` live (mit DB-Migration
 `20261125120000_feedback_submissions.sql` — Tabelle `feedback_submissions`, RPC `register_feedback` (TS029); 19/19 AC,
 1 Low-Bug offen).
+PROJ-31 (Self-Hosting: Umzug von Vercel + Supabase Cloud auf einen eigenen Contabo-Server in Deutschland,
+offizieller Supabase-Stack `self-hosted/v0.8.6` + Next.js-Container hinter Caddy, dazu ein Staging-System mit
+Mailpit; GitHub Actions rollt `main` auf Staging und Tags `v*` auf Produktion aus; tägliches verschlüsseltes
+Backup per restic auf den IONOS-Webspace mit getesteter Wiederherstellung) am 2026-12-07 als `v1.20.0` live unter
+`https://whizzky.melhar.de` (keine neue Migration; 37 Nutzer, alle Tastings und 20 Fotos übernommen, Abgleich ohne
+Abweichung; 9/9 AC). Vercel leitet auf die neue Adresse um, Supabase Cloud bleibt 2–4 Wochen als Fallback.
+Funde unterwegs u. a.: Weiterleitungen aus Route-Handlern zeigten hinter dem Proxy auf `0.0.0.0:3000`
+(→ `src/lib/app-url.ts`), abgeschnittener Anon-Key in einer GitHub-Variable (→ Prüfung im Workflow).
+Integration und E2E laufen seitdem gegen Staging; `npm run test:rls` läuft dort in einem Durchgang ohne
+Auth-Ratenlimit.
 Offen auf der Roadmap: PROJ-17 (Web-Push).
 Sonstige offene Arbeit siehe Post-Deploy-Backlog.
 
 ## Erledigte Betriebsaufgaben (ehemals Post-Deploy-Backlog)
 
+- [x] **Integrationstests am Auth-Ratenlimit** — erledigt mit PROJ-31 (2026-12-07): Gegen Staging (eigener
+      Auth-Server mit hohen Limits) läuft `npm run test:rls` in einem Durchgang (252/252).
 - [x] **Custom SMTP** — Gmail-SMTP in Supabase eingerichtet, Mailversand läuft.
 - [x] **Passwort-Reset / Einladung repariert** — die E-Mail-Vorlagen „Reset
       Password" und „Invite user" bauen den Link jetzt aus

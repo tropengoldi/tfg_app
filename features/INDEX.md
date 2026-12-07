@@ -45,7 +45,7 @@
 | PROJ-28 | Whisky-Fotos | Deployed | [PROJ-28-whisky-fotos.md](PROJ-28-whisky-fotos.md) | 2026-11-23 |
 | PROJ-29 | Steward-Bewertung durch Teilnehmer | Deployed | [PROJ-29-steward-bewertung.md](PROJ-29-steward-bewertung.md) | 2026-11-23 |
 | PROJ-30 | Feedback-Formular (Fehler & Wünsche) | Deployed | [PROJ-30-feedback-formular.md](PROJ-30-feedback-formular.md) | 2026-11-24 |
-| PROJ-31 | Self-Hosting auf Contabo (Produktion + Staging) | In Progress | [PROJ-31-self-hosting-contabo.md](PROJ-31-self-hosting-contabo.md) | 2026-12-04 |
+| PROJ-31 | Self-Hosting auf Contabo (Produktion + Staging) | Deployed | [PROJ-31-self-hosting-contabo.md](PROJ-31-self-hosting-contabo.md) | 2026-12-04 |
 
 <!-- Add features above this line -->
 
@@ -62,17 +62,16 @@
 Betriebsaufgaben und kleine Bugs ohne eigene Spec. Erledigte Punkte wandern nach `docs/CHANGELOG.md`.
 
 - [ ] **Sentry / Error-Tracking** — siehe `docs/production/error-tracking.md`
-- [ ] **Supabase Advisors** (Security + Performance) im Dashboard prüfen;
-      Leaked-Password-Protection einschalten. Die „Security Definer View"-Warnung
-      für `whisky_rankings` / `past_tastings` / `whisky_score_breakdown` ist
-      gewollt (PROJ-9).
-- [ ] **Alten Supabase Personal Access Token widerrufen** (steckte in `.mcp.json`)
+- [ ] **Supabase Advisors** (Security + Performance) — auf dem eigenen Server per Studio (SSH-Tunnel, Port 8000)
+      prüfen. Die „Security Definer View"-Warnung für `whisky_rankings` / `past_tastings` /
+      `whisky_score_breakdown` ist gewollt (PROJ-9).
+- [ ] **PROJ-31 Phase 7 (ab ca. 2026-12-21, spätestens 2027-01-04)** — wenn das erste Tasting auf dem neuen
+      Server problemlos lief: letzten Dump aus Supabase Cloud archivieren, Projekt pausieren und löschen;
+      alte Keys und den Personal Access Token (steckte in `.mcp.json`) widerrufen; Vercel nur noch als
+      Weiterleitung (Builds per „Ignored Build Step“ aus); `/opt/whizzky/migrate/cloud.env` auf dem Server löschen;
+      Supabase-MCP in `.mcp.json` entfernen oder auf den eigenen Server umstellen
 - [ ] **E2E-Specs in CI sharden / `--workers=1`** (BUG-2) plus der projektweite
       transiente Hydration-Doppelrender
-- [ ] **Integrationstests am Auth-Ratenlimit** — die komplette `npm run test:rls` meldet ab ca. 60
-      Anmeldungen „Request rate limit reached“ (Supabase-Auth); seit PROJ-20/21 nur in zwei Hälften
-      mit Pause grün. Fix-Ideen: Testpersonen dateiübergreifend wiederverwenden oder die Dateien
-      seriell mit Pause ausführen. Aufgefallen 2026-10-07
 - [ ] **PROJ-26 BUG-2 Ursache offen** — mit „Test“-Abzeichen übernimmt der Next-Router die
       Neulade-Antwort des Dashboards nicht (6/12 rot). Umgangen: Dashboard ohne Abzeichen
       (`src/lib/queries/dashboard.ts`) + robusteres Live-Neuladen. Nur angehen, wenn das Dashboard

@@ -1,7 +1,8 @@
 # Wartungsskripte (Service-Role, kein UI)
 
-> Ausgelagert aus `features/INDEX.md`. Alle Skripte laufen mit dem Service-Role-Key aus `.env.local`
-> gegen die Produktions-Datenbank — destruktive Modi nur mit `CONFIRM=yes`.
+> Ausgelagert aus `features/INDEX.md`. Seit PROJ-31 laufen die Skripte ohne Zusatz mit `.env.local` gegen
+> **Staging**; für die **Produktion** gibt es jeweils die Variante mit `:prod` (`.env.production.local`),
+> z. B. `npm run tasting:list:prod`. Destruktive Modi nur mit `CONFIRM=yes`.
 
 
 - `npm run tasting:list` — alle Events auflisten (Datum · Status · Whiskys/

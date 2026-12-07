@@ -1,8 +1,8 @@
 # PROJ-31: Self-Hosting auf Contabo (Produktion + Staging)
 
-## Status: In Progress
+## Status: Deployed
 **Created:** 2026-12-04
-**Last Updated:** 2026-12-04
+**Last Updated:** 2026-12-07
 
 ## Dependencies
 - Betrifft die gesamte App (PROJ-1..30). Keine neue Funktion für die Runde, sondern ein Umzug der Infrastruktur.
@@ -164,19 +164,19 @@ die Befehle auf dem Server aus und bedient die Anbieter-Oberflächen (Contabo, I
 - **Mails:** GoTrue braucht für Produktion denselben Gmail-SMTP-Zugang wie die App. Gmail-Limits (~500/Tag) reichen
 
 ## Akzeptanzkriterien
-- [ ] Angenommen, jemand ruft `whizzky.melhar.de` auf, dann lädt die App mit gültigem HTTPS-Zertifikat, und alle
+- [x] Angenommen, jemand ruft `whizzky.melhar.de` auf, dann lädt die App mit gültigem HTTPS-Zertifikat, und alle
       Funktionen (Login, Bewertung mit Live-Sync, Ergebnisse, Fotos, Nachrichten, Feedback) funktionieren wie bisher
-- [ ] Angenommen, ein Mitglied hatte vor dem Umzug ein Konto, dann meldet es sich mit dem bisherigen Passwort an und
+- [x] Angenommen, ein Mitglied hatte vor dem Umzug ein Konto, dann meldet es sich mit dem bisherigen Passwort an und
       sieht alle alten Tastings, Bewertungen, Notizen, Fotos und seine Sammlung
-- [ ] Angenommen, jemand öffnet den alten Link `tfg-app-self.vercel.app/...`, dann landet er auf derselben Seite unter
+- [x] Angenommen, jemand öffnet den alten Link `tfg-app-self.vercel.app/...`, dann landet er auf derselben Seite unter
       der neuen Adresse
-- [ ] Angenommen, Code wird auf `main` gepusht, dann ist er ohne Handarbeit auf Staging. Bei einem Tag `v*` ist er
+- [x] Angenommen, Code wird auf `main` gepusht, dann ist er ohne Handarbeit auf Staging. Bei einem Tag `v*` ist er
       auf Produktion
-- [ ] Angenommen, auf Staging wird eine Mail ausgelöst, dann landet sie in Mailpit und nie bei einer echten Adresse
-- [ ] `npm run test:rls` und `npm run test:e2e` laufen gegen Staging, nicht gegen Produktion
-- [ ] Von außen sind nur Port 22, 80 und 443 erreichbar. Postgres, Studio und Mailpit nur über SSH-Tunnel
-- [ ] Ein tägliches, verschlüsseltes Backup liegt extern, und eine Wiederherstellung wurde erfolgreich getestet
-- [ ] Bis zum Umschalten bleibt das bestehende Setup auf Vercel und Supabase Cloud unverändert nutzbar
+- [x] Angenommen, auf Staging wird eine Mail ausgelöst, dann landet sie in Mailpit und nie bei einer echten Adresse
+- [x] `npm run test:rls` und `npm run test:e2e` laufen gegen Staging, nicht gegen Produktion
+- [x] Von außen sind nur Port 22, 80 und 443 erreichbar. Postgres, Studio und Mailpit nur über SSH-Tunnel
+- [x] Ein tägliches, verschlüsseltes Backup liegt extern, und eine Wiederherstellung wurde erfolgreich getestet
+- [x] Bis zum Umschalten bleibt das bestehende Setup auf Vercel und Supabase Cloud unverändert nutzbar
 
 ## Umsetzung: Repo-Vorbereitung für Phase 1–3 (2026-12-04)
 
@@ -270,4 +270,18 @@ Umzugsskripte (`migrate-storage.mjs`, `verify-migration.mjs`), Anpassung von CLA
   - Backup-Dienst ohne `HOME` → restic ohne Cache; behoben.
   - Offen bis Phase 6: Probedaten verwerfen („Produktion zurücksetzen“ im Runbook), beim Umschalten frischer Lauf.
 
-<!-- Abschnitte für QA und Deployment folgen in den jeweiligen Phasen -->
+- **2026-12-07 Phase 6 (Umschalten) ✅** Am selben Tag nach Ankündigung in der Runde: Produktion zurückgesetzt,
+  `db:push:prod`, frischer Lauf von `migrate-from-cloud.sh` (37 Nutzer, 3 Tastings, 18 Whiskies, 88 Bewertungen),
+  Fotos kopiert, `migrate:verify` ohne Abweichung, App-Mails auf Gmail. Push auf `main` (Vercel leitet per
+  `vercel.json` mit 307 samt Pfad und Query auf `whizzky.melhar.de` um) und Tag `v1.20.0` (Produktion). Rauchtest
+  mit echtem Konto inkl. Feedback-Mail über Gmail fehlerfrei. Von außen nur Port 22/80/443 offen (geprüft).
+
+## Deployment
+- **Version:** `v1.20.0`, live seit 2026-12-07 unter https://whizzky.melhar.de (eigener Server, Contabo).
+- **Akzeptanzkriterien:** 9/9 erfüllt (Nachweise im Abschnitt „Fortschritt auf dem Server“).
+- **Keine neue Migration**; das Schema kam per `db:push:prod` (31 Migrationen) in die neue Datenbank.
+- **Rückweg** bis zum ersten Schreiben auf dem neuen System: `vercel.json` zurücknehmen. Danach nur mit
+  Datenverlust; Supabase Cloud bleibt als Fallback 2–4 Wochen unverändert stehen.
+- **Offen (Phase 7, nach 2–4 Wochen, im Backlog des Index):** Supabase Cloud archivieren und löschen, Keys und
+  Personal Access Token widerrufen, Vercel-Builds abschalten, `cloud.env` auf dem Server löschen.
+

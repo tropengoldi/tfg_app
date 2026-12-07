@@ -1,20 +1,21 @@
 # Whizzky – Whisky-Tasting-App
 
 > Mobile-first Web-App für eine private Whisky-Runde: blinde Verkostung am Handy, Live-Sync, Rangliste, Archiv.
-> Live seit 2026-08-30 unter https://tfg-app-self.vercel.app. Entwickelt mit einem Skill-basierten Workflow
+> Live seit 2026-08-30, seit 2026-12-07 auf eigenem Server unter https://whizzky.melhar.de (PROJ-31). Entwickelt mit einem Skill-basierten Workflow
 > (Spec → Architektur → Backend → Frontend → QA → Deploy).
 
 ## Tech Stack
 
 - **Framework:** Next.js 16 (App Router, Server Components, Server Actions), TypeScript
 - **Styling:** Tailwind CSS + shadcn/ui (`src/components/ui/`, nie eigene Kopien bauen), Design: `docs/design-system.md`
-- **Backend:** Supabase (PostgreSQL + Auth + Realtime + Storage), Projekt `tfg_app`, eu-central-1, **eine** Datenbank =
-  Produktion
+- **Backend:** Supabase self-hosted (PostgreSQL + Auth + Realtime + Storage) auf einem Contabo-Server, je ein Stack für
+  **Produktion** und **Staging** (Mailpit statt echter Mails). Runbook: `docs/production/vps-self-hosted.md`
 - **Mail:** Nodemailer über Gmail-SMTP (`src/lib/email/transport.ts`)
 - **Validierung:** Zod (gleiches Schema im Client und in der Server Action)
 - **Charts:** recharts über shadcn `chart`
-- **Tests:** Vitest (Unit, co-located), Vitest-Integration gegen Supabase (`npm run test:rls`), Playwright E2E
-- **Deployment:** Vercel, Auto-Deploy bei Push auf `main`
+- **Tests:** Vitest (Unit, co-located), Vitest-Integration gegen Staging (`npm run test:rls`), Playwright E2E
+- **Deployment:** GitHub Actions baut ein Docker-Image (GHCR) und rollt aus: Push auf `main` → Staging
+  (staging.whizzky.melhar.de), Tag `v*` → Produktion. Vercel leitet nur noch auf die neue Adresse um
 
 ## Project Structure
 
@@ -64,9 +65,12 @@ wie gewohnt. Beispiel: PROJ-27.
   Policies nur dort, wo direkt gelesen wird.
 - Eigene Fehlercodes: Klasse `TS` (aktuell bis TS029), deutscher Text in der Exception und in `src/lib/errors.ts`.
   Nie die Klasse `PT` (PostgREST deutet sie als HTTP-Status).
-- Ablauf: Claude schreibt die Migration → **der Nutzer** führt `npm run db:push` aus → Claude führt
-  `npm run db:types` aus und lässt `npm run test:rls` laufen → erst dann darf Code mit den neuen Typen gepusht
-  werden (sonst scheitert der Vercel-Build).
+- Ablauf: Claude schreibt die Migration → **der Nutzer** führt `npm run db:push` aus (Staging, SSH-Tunnel
+  `ssh -N whizzky-tunnel` offen) → Claude führt `npm run db:types` aus und lässt `npm run test:rls` laufen →
+  vor dem Tag führt **der Nutzer** `npm run db:push:prod` aus (Produktion, Rückfrage „PRODUKTION“) → erst dann
+  Tag pushen, sonst läuft neuer Code gegen das alte Schema.
+- `.env.local` zeigt auf **Staging**, `.env.production.local` auf Produktion (beide gitignored, für Claude gesperrt).
+  Wartungsskripte gibt es für beide (`npm run tasting:list` vs. `npm run tasting:list:prod`).
 - **Claude pusht nicht** (`git push` wird blockiert): Claude committet lokal, der Nutzer pusht `main` und Tags.
 - `npm run db:seed` und `db:reset` nie gegen Produktion.
 
@@ -77,14 +81,14 @@ wie gewohnt. Beispiel: PROJ-27.
 - Mobile-first (360–375 px ohne horizontales Scrollen), große Bedienelemente; Lade-, Fehler- und Leerzustände.
 - Blindheit wird in der Datenbank erzwungen (RLS/RPCs/Sichten), nie nur im Frontend.
 
-**Tests gegen die Live-Datenbank**
-- Integration und E2E laufen gegen die **Produktions-DB**. Testpersonen sind Wegwerfkonten
-  (`createDisposableUser`, automatisch `is_test`, für normale Mitglieder unsichtbar) und werden danach gelöscht.
+**Tests gegen Staging**
+- Integration und E2E laufen gegen **Staging** (`.env.local`), nie gegen Produktion. Testpersonen sind
+  Wegwerfkonten (`createDisposableUser`, automatisch `is_test`) und werden danach gelöscht. Staging braucht das
+  Admin-Konto aus `npm run db:seed` (nur gegen Staging).
 - Tests, die ein Tasting auf „läuft“ setzen: vorher auf ein fremdes aktives Tasting prüfen und abbrechen statt es zu
   beenden (Muster in `tests/PROJ-29-*.spec.ts`); solche Specs mit `--workers=1`.
 - Vor `npx playwright test` muss Port 3000 frei sein: Nur ein von Playwright gestarteter Server hat
-  `FEEDBACK_DRY_RUN=1`; ein laufender Dev-Server würde echte Mails verschicken.
-- Die komplette `test:rls`-Suite stößt ans Supabase-Auth-Ratenlimit → in zwei Hälften laufen lassen.
+  `FEEDBACK_DRY_RUN=1`. Mails von Staging landen in Mailpit (http://localhost:8025 über den Tunnel).
 - Browser im Playwright-Setup: Chromium + Mobile Safari (kein Firefox).
 
 **Sonstiges**
@@ -100,9 +104,10 @@ npm run dev          # Development server (localhost:3000)
 npm run build        # Production build
 npm run lint         # ESLint (flat config)
 npm test             # Vitest Unit
-npm run test:rls     # Vitest-Integration gegen Supabase (.env.local)
-npm run test:e2e     # Playwright (baut und startet selbst einen Prod-Server)
-npm run db:types     # Typen aus der Live-DB erzeugen (nach db:push)
+npm run test:rls     # Vitest-Integration gegen Staging (.env.local)
+npm run test:e2e     # Playwright gegen Staging (baut und startet selbst einen Prod-Server)
+npm run db:push      # Migrationen → Staging (Tunnel); db:push:prod → Produktion
+npm run db:types     # Typen aus der Staging-DB erzeugen (per SSH, nach db:push)
 ```
 
 ## Product Context
