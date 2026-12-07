@@ -283,7 +283,7 @@ sudo cp /opt/whizzky/deploy/backup/restic.env.example /opt/whizzky/backup/restic
 sudo nano /opt/whizzky/backup/restic.env   # Variante A auskommentieren, Variante B: rclone:ionos:whizzky-backup
 openssl rand -base64 32 | sudo tee /opt/whizzky/backup/restic.password >/dev/null
 sudo cat /opt/whizzky/backup/restic.password  # → in den Passwortmanager! Ohne ihn ist das Backup wertlos
-sudo chmod 600 /opt/whizzky/backup/*
+sudo sh -c 'chmod 600 /opt/whizzky/backup/*'   # * muss root auswerten (Ordner nur für root lesbar)
 sudo sh -c '. /opt/whizzky/backup/restic.env && restic init'
 sudo cp /opt/whizzky/deploy/backup/whizzky-backup.service /opt/whizzky/deploy/backup/whizzky-backup.timer /etc/systemd/system/
 sudo systemctl daemon-reload && sudo systemctl enable --now whizzky-backup.timer
