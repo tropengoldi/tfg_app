@@ -33,9 +33,10 @@ export default function NeuigkeitenPage() {
               <h1 className="font-display text-3xl leading-tight sm:text-4xl">
                 Was gibt&apos;s Neues im Glas?
               </h1>
-              <p className="text-sm text-muted-foreground">Stand 24. November 2026</p>
+              <p className="text-sm text-muted-foreground">Stand 7. Dezember 2026</p>
               <p className="leading-relaxed">
-                Ganz frisch im Glas: ein <b>Kummerkasten für Fehler und Wünsche</b>,{' '}
+                Ganz frisch im Glas: <b>Whizzky ist umgezogen</b> – neue Adresse, eigenes Fass.
+                Davor kamen ein <b>Kummerkasten für Fehler und Wünsche</b>,{' '}
                 <b>Noten für den Whisky-Steward</b> und <b>Whisky-Fotos</b>.
                 Darunter weiterhin alles aus dem Oktober –
                 neun Neuerungen, von halben Punkten bis zum Sieger-Tipp. Hier der Überblick in einem
@@ -46,6 +47,21 @@ export default function NeuigkeitenPage() {
                 aktualisiert sich von selbst, beim nächsten Öffnen ist alles da.
               </p>
             </header>
+
+            <Section title="Neu im Dezember: Whizzky zieht ins eigene Fass">
+              <p>
+                Whizzky reift ab sofort auf einem <b>eigenen Server in Deutschland</b> statt bei
+                fremden Anbietern in Übersee. Die neue Adresse lautet{' '}
+                <b>whizzky.melhar.de</b>. Alle Tastings, Bewertungen, Sammlungen und Fotos sind
+                mitgekommen, kein Tropfen ist verdunstet.
+              </p>
+              <p>
+                <b>Einmal kurz anpacken:</b> Meldet euch neu an, mit derselben E-Mail und demselben
+                Passwort wie bisher. Wer Whizzky als Icon auf dem Homescreen hat, löscht das alte und
+                legt es von der neuen Adresse aus neu an. Die alte Adresse leitet noch eine Weile
+                automatisch weiter, wie ein gutes Etikett, das auf die neue Brennerei verweist.
+              </p>
+            </Section>
 
             <Section title="Neu im November: Fehler gefunden? Idee im Glas?">
               <p>
