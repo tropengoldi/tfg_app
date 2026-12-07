@@ -241,20 +241,124 @@ Fotos hochladen, einen Abend mit 2–3 Handys durchspielen, `docker stats --no-s
 (`db:push:cloud`), sonst fehlen sie der Live-App. Besser: bis zum Umschalten keine Features mit Migrationen.
 
 ## Phase 5 – Probeumzug, Backups
-_Wird ausgearbeitet:_ Dump aus Supabase Cloud → neue Produktion, Fotos kopieren, Abgleich.
 
-**Backups einrichten** (Dateien liegen schon bereit):
+Reihenfolge: leere Produktion ausrollen → Backup einrichten → Schema → Daten → Fotos → Abgleich → Rauchtest →
+Wiederherstellung testen → Uptime-Monitor. Die Probedaten werden danach verworfen (siehe „Produktion zurücksetzen“),
+beim Umschalten (Phase 6) läuft derselbe Ablauf mit frischem Stand.
+
+### 5.1 Produktions-App ausrollen (noch leer, unangekündigt)
+Auf dem Server:
 ```bash
-sudo cp /opt/whizzky/deploy/backup/restic.env.example /opt/whizzky/backup/restic.env   # anpassen
-openssl rand -base64 32 | sudo tee /opt/whizzky/backup/restic.password >/dev/null     # zusätzlich im Passwortmanager!
+cp /opt/whizzky/deploy/app/app.env.example /opt/whizzky/prod/app.env
+grep -E '^(ANON_KEY|SERVICE_ROLE_KEY)=' /opt/whizzky/prod/supabase/.env    # Werte für app.env
+nano /opt/whizzky/prod/app.env
+sudo chgrp deploy /opt/whizzky/prod/app.env && chmod 640 /opt/whizzky/prod/app.env
+```
+**Während der Probe** gehen App-Mails (Nachrichten, Feedback) besser nach Mailpit, damit echte Mitglieder
+nichts bekommen: in `prod/app.env` vorerst den Staging-SMTP-Block (`mailpit-staging`, Port 1025) verwenden,
+erst beim Umschalten auf Gmail wechseln. Auth-Mails (Reset, Einladung) der Produktion gehen über Gmail: auf dem
+Probesystem keine für andere auslösen.
+
+GitHub → Settings → Environments → `production`: `NEXT_PUBLIC_SUPABASE_URL=https://api.whizzky.melhar.de`,
+`NEXT_PUBLIC_SUPABASE_ANON_KEY` (ANON_KEY aus `prod/supabase/.env`, in einem Stück), `NEXT_PUBLIC_SITE_URL=https://whizzky.melhar.de`.
+Repo-Variable `PROD_DEPLOY_ENABLED=true`. Ab jetzt rollt jeder Tag `v*` auf Produktion aus.
+```bash
+git push origin v1.20.0-rc1        # Tag legt Claude lokal an
+```
+**Prüfpunkt:** Action grün, https://whizzky.melhar.de/login lädt.
+
+### 5.2 Backup einrichten
+rclone-Zugang zum Webspace (einmalig, als root, weil das Backup als root läuft):
+```bash
+sudo rclone config
+#   n → Name: ionos → Typ: sftp → host: <sftp-host> → user: <sftp-user> → port: leer (22)
+#   → pass: „y“ und Passwort eintippen → alles Weitere mit Enter → q
+sudo rclone lsd ionos:                 # zeigt die Ordner auf dem Webspace
+sudo rclone mkdir ionos:whizzky-backup # bzw. dein angelegter Ordner
+```
+restic einrichten (Repository in `restic.env` auf die rclone-Zeile umstellen):
+```bash
+sudo mkdir -p /opt/whizzky/backup
+sudo cp /opt/whizzky/deploy/backup/restic.env.example /opt/whizzky/backup/restic.env
+sudo nano /opt/whizzky/backup/restic.env   # Variante A auskommentieren, Variante B: rclone:ionos:whizzky-backup
+openssl rand -base64 32 | sudo tee /opt/whizzky/backup/restic.password >/dev/null
+sudo cat /opt/whizzky/backup/restic.password  # → in den Passwortmanager! Ohne ihn ist das Backup wertlos
 sudo chmod 600 /opt/whizzky/backup/*
 sudo sh -c '. /opt/whizzky/backup/restic.env && restic init'
-sudo cp /opt/whizzky/deploy/backup/whizzky-backup.{service,timer} /etc/systemd/system/
+sudo cp /opt/whizzky/deploy/backup/whizzky-backup.service /opt/whizzky/deploy/backup/whizzky-backup.timer /etc/systemd/system/
 sudo systemctl daemon-reload && sudo systemctl enable --now whizzky-backup.timer
-sudo systemctl start whizzky-backup.service && journalctl -u whizzky-backup -n 50
+sudo systemctl start whizzky-backup.service && journalctl -u whizzky-backup -n 30 --no-pager
+sudo sh -c '. /opt/whizzky/backup/restic.env && restic snapshots'
 ```
-Für SFTP mit Schlüssel einen Host-Eintrag `ionos-backup` in `/root/.ssh/config` anlegen. Kann der Webspace nur
-Passwort-Login, die rclone-Variante aus `restic.env.example` nehmen.
+
+### 5.3 Lokale Datei `.env.production.local`
+Im Repo-Ordner anlegen (gitignored), Werte aus `prod/supabase/.env`:
+```
+NEXT_PUBLIC_SUPABASE_URL=https://api.whizzky.melhar.de
+SUPABASE_SERVICE_ROLE_KEY=<SERVICE_ROLE_KEY der Produktion>
+SUPABASE_DB_URL=postgresql://postgres:<POSTGRES_PASSWORD der Produktion>@127.0.0.1:5432/postgres?sslmode=disable
+```
+`.env.cloud.local` (Sicherung der alten `.env.local`) muss `NEXT_PUBLIC_SUPABASE_URL` und
+`SUPABASE_SERVICE_ROLE_KEY` von Supabase Cloud enthalten.
+
+### 5.4 Schema einspielen
+Tunnel offen (`ssh -N whizzky-tunnel`), dann im Repo:
+```bash
+npm run db:push:prod -- --dry-run     # 31 Migrationen, „PRODUKTION“ eintippen
+npm run db:push:prod
+```
+
+### 5.5 Daten aus Supabase Cloud übernehmen
+Zugang: Supabase-Dashboard → „Connect“ → „Session pooler“. Auf dem Server:
+```bash
+mkdir -p /opt/whizzky/migrate
+cp /opt/whizzky/deploy/migrate/cloud.env.example /opt/whizzky/migrate/cloud.env
+nano /opt/whizzky/migrate/cloud.env && chmod 600 /opt/whizzky/migrate/cloud.env
+sh /opt/whizzky/deploy/migrate/migrate-from-cloud.sh --dry-run   # Schema-Vergleich + Zeilen in der Cloud
+sh /opt/whizzky/deploy/migrate/migrate-from-cloud.sh             # übernehmen (eine Transaktion)
+```
+Das Skript bricht ab, wenn die Produktion schon Daten hat, und rollt bei jedem Fehler komplett zurück.
+
+### 5.6 Fotos und Abgleich
+Vom PC (kein Tunnel nötig):
+```bash
+npm run migrate:storage -- --dry-run
+npm run migrate:storage
+npm run migrate:verify                # Tabellen, Nutzer, Fotos: muss „Alles stimmt überein“ melden
+```
+
+### 5.7 Rauchtest
+Auf https://whizzky.melhar.de mit dem eigenen Konto anmelden (Passwort wie bisher), Archiv, Rangliste, ein Foto,
+Profil ansehen. Danach ein Backup anstoßen: `sudo systemctl start whizzky-backup.service`.
+
+### 5.8 Wiederherstellung testen
+```bash
+sudo sh /opt/whizzky/deploy/backup/restore-test.sh
+```
+Spielt den letzten Stand in einen Wegwerf-Container und vergleicht die Zeilen mit der Produktion (Produktion und
+Staging bleiben unberührt). Meldungen über fehlende Rollen (z. B. `supabase_realtime_admin`) sind dabei normal.
+
+**Echte Wiederherstellung** (Notfall): Stack mit der gesicherten `prod/supabase/.env` neu aufsetzen
+(`docker compose up -d`), dann
+`docker exec -i whizzky-prod-db pg_restore -U supabase_admin -d postgres --clean --if-exists < prod-db.dump`,
+`volumes/storage` zurückkopieren, `docker compose restart`.
+
+### 5.9 Uptime-Monitor
+z. B. UptimeRobot (kostenlos, 5-Minuten-Takt), Benachrichtigung per Mail:
+- `https://whizzky.melhar.de/login` (Status 200)
+- API: `/auth/v1/health` verlangt einen Key. Testen, ob das Gateway ihn als Parameter annimmt:
+  `curl -s -o /dev/null -w '%{http_code}' "https://api.whizzky.melhar.de/auth/v1/health?apikey=<ANON_KEY>"`.
+  Bei 200 diese Adresse überwachen (der Anon-Key ist öffentlich), sonst nur die App.
+- Optional: `HEALTHCHECK_URL` in `restic.env` (healthchecks.io) meldet, wenn das nächtliche Backup ausbleibt.
+
+### Produktion zurücksetzen (nach der Probe, vor dem Umschalten)
+```bash
+cd /opt/whizzky/prod/supabase
+docker compose down
+sudo rm -rf volumes/db/data volumes/storage/*
+docker compose up -d && docker compose ps
+```
+Secrets (`.env`) bleiben, Keys in `app.env` und GitHub bleiben gültig. Danach ab 5.4 wiederholen.
 
 ## Phase 6/7 – Umschalten, Aufräumen
 Siehe PROJ-31. Ablauf wird vor dem Termin hier ergänzt.

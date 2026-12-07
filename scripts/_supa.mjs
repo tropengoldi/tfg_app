@@ -12,8 +12,16 @@ const clean = (v) => (v ?? '').trim().replace(/^['"]|['"]$/g, '').trim()
 
 /** Liefert `{ url, supabase }` mit Service-Role-Rechten oder bricht ab. */
 export function serviceClient() {
-  const url = clean(process.env.NEXT_PUBLIC_SUPABASE_URL).replace(/\/+$/, '')
-  const key = clean(process.env.SUPABASE_SERVICE_ROLE_KEY).replace(/\s+/g, '')
+  return makeServiceClient(process.env, '.env.local')
+}
+
+/**
+ * Wie serviceClient, aber aus beliebigen Variablen, z. B. einer zweiten Env-Datei beim Umzug (PROJ-31).
+ * `label` nennt die Datei in Fehlermeldungen.
+ */
+export function makeServiceClient(env, label) {
+  const url = clean(env.NEXT_PUBLIC_SUPABASE_URL).replace(/\/+$/, '')
+  const key = clean(env.SUPABASE_SERVICE_ROLE_KEY).replace(/\s+/g, '')
 
   const problems = []
   // Supabase Cloud oder die eigenen Stacks (PROJ-31)
@@ -22,15 +30,16 @@ export function serviceClient() {
   if (key.split('.').length !== 3)
     problems.push('SUPABASE_SERVICE_ROLE_KEY ist kein gültiges JWT (nicht 3 Teile)')
   if (/your_service_role_key_here|your-project-ref/.test(key + url))
-    problems.push('In .env.local stehen noch Platzhalterwerte')
+    problems.push(`In ${label} stehen noch Platzhalterwerte`)
 
   if (problems.length > 0) {
-    console.error('\n  .env.local passt nicht:\n\n    - ' + problems.join('\n    - ') + '\n')
+    console.error(`\n  ${label} passt nicht:\n\n    - ` + problems.join('\n    - ') + '\n')
     process.exit(1)
   }
 
   return {
     url,
+    key,
     supabase: createClient(url, key, {
       auth: { autoRefreshToken: false, persistSession: false },
     }),
@@ -78,7 +87,7 @@ export async function listPhotoFiles(supabase, prefix) {
       for (const item of data ?? []) {
         const path = dir ? `${dir}/${item.name}` : item.name
         if (item.id === null) await walk(path)
-        else out.push({ name: path, created_at: item.created_at })
+        else out.push({ name: path, created_at: item.created_at, size: item.metadata?.size })
       }
       if ((data ?? []).length < 1000) break
     }
