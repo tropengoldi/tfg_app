@@ -72,7 +72,8 @@ async function listAll() {
         `${e.location}`,
     )
   }
-  console.log('\n  Zum Löschen:  $env:EVENT_ID=\'<ID>\' ; $env:CONFIRM=\'yes\' ; npm run tasting:delete\n')
+  const cmd = new URL(url).hostname === 'api.whizzky.melhar.de' ? 'tasting:delete:prod' : 'tasting:delete'
+  console.log(`\n  Zum Löschen:  $env:EVENT_ID='<ID>' ; $env:CONFIRM='yes' ; npm run ${cmd}\n`)
 }
 
 async function handleOne() {
