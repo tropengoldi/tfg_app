@@ -42,8 +42,12 @@ if (isProd) {
   }
 }
 
-const result = spawnSync('npx', ['supabase', 'db', 'push', '--db-url', dbUrl, ...passThrough], {
-  stdio: 'inherit',
+// Produktion: Die Rückfrage oben ersetzt die Ja/Nein-Abfrage der CLI. Die CLI bekommt keinen Zugriff auf
+// die Konsole (stdin 'ignore') und läuft mit --yes. Nach Nodes eigener Abfrage hing sie unter Windows
+// sonst bei „Connecting to remote server…“.
+const cliArgs = ['supabase', 'db', 'push', '--db-url', dbUrl, ...passThrough, ...(isProd ? ['--yes'] : [])]
+const result = spawnSync('npx', cliArgs, {
+  stdio: isProd ? ['ignore', 'inherit', 'inherit'] : 'inherit',
   shell: process.platform === 'win32',
 })
 process.exit(result.status ?? 1)
