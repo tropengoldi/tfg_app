@@ -344,12 +344,14 @@ Staging bleiben unberührt). Meldungen über fehlende Rollen (z. B. `supabase_re
 `volumes/storage` zurückkopieren, `docker compose restart`.
 
 ### 5.9 Uptime-Monitor
-z. B. UptimeRobot (kostenlos, 5-Minuten-Takt), Benachrichtigung per Mail:
-- `https://whizzky.melhar.de/login` (Status 200)
-- API: `/auth/v1/health` verlangt einen Key. Testen, ob das Gateway ihn als Parameter annimmt:
-  `curl -s -o /dev/null -w '%{http_code}' "https://api.whizzky.melhar.de/auth/v1/health?apikey=<ANON_KEY>"`.
-  Bei 200 diese Adresse überwachen (der Anon-Key ist öffentlich), sonst nur die App.
-- Optional: `HEALTHCHECK_URL` in `restic.env` (healthchecks.io) meldet, wenn das nächtliche Backup ausbleibt.
+Uptime Kuma (eigene Instanz unter Proxmox), je ein HTTP(s)-Monitor mit Zertifikats-Warnung und Benachrichtigung:
+- `https://whizzky.melhar.de/login`
+- `https://api.whizzky.melhar.de/auth/v1/health?apikey=<ANON_KEY>` (der Anon-Key ist öffentlich; das Gateway
+  nimmt ihn als Parameter an, ohne Key kommt 401). Key: `grep '^ANON_KEY=' /opt/whizzky/prod/supabase/.env | cut -d= -f2-`
+
+Kuma läuft hinter dem Heimanschluss: Fällt der aus, gibt es keine Überwachung. Das nächtliche Backup kann Kuma nur
+per Push-Monitor melden, wenn es aus dem Internet erreichbar ist; sonst optional `HEALTHCHECK_URL` in `restic.env`
+(healthchecks.io) oder gelegentlich `restic snapshots` prüfen.
 
 ### Produktion zurücksetzen (nach der Probe, vor dem Umschalten)
 ```bash

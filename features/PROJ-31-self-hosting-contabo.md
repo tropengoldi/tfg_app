@@ -253,4 +253,21 @@ Umzugsskripte (`migrate-storage.mjs`, `verify-migration.mjs`), Anpassung von CLA
     (GoTrue: `otp_expired`); der erste Klick war erfolgreich, nur die Weiterleitung kaputt. `auth/confirm`
     protokolliert Fehlschläge jetzt mit Grund.
 
+- **2026-12-07 Phase 5 (Probeumzug) ✅** Produktions-App `v1.20.0-rc1` per Tag ausgerollt (App-Mails während der
+  Probe nach Mailpit). Backup restic → rclone/SFTP auf den IONOS-Webspace, Timer 03:30, Wiederherstellung mit
+  `restore-test.sh` in einen Wegwerf-Container getestet (Zeilen und Fotos stimmen). Schema per `db:push:prod`
+  (31 Migrationen), Fingerabdruck Cloud ↔ Produktion identisch (495 Objekte). Daten mit
+  `migrate-from-cloud.sh`: 37 Nutzer, 3 Tastings, 18 Whiskies, 88 Bewertungen …; 20/20 Fotos mit
+  `migrate:storage`; `migrate:verify` ohne Abweichung. Rauchtest mit echtem Konto (Anmeldung mit bisherigem
+  Passwort, Archiv, Rangliste, Fotos) ohne Fehler. Uptime Kuma (eigene Instanz) überwacht App und API. Funde:
+  - `db:push:prod` hing unter Windows nach der eigenen Rückfrage → CLI läuft jetzt ohne Konsole mit `--yes`.
+  - `.pgpass` im Container griff beim Supabase-Pooler nicht („password authentication failed“, obwohl das
+    Passwort stimmte) → Zugang per `docker exec --env-file`.
+  - Fingerabdruck zeigte Scheinunterschiede (`uid()` statt `auth.uid()`, abhängig vom Suchpfad des Benutzers) →
+    Vergleich mit leerem `search_path`.
+  - `auth.users.confirmed_at` und `auth.identities.email` sind im eigenen Auth-Server berechnete Spalten und
+    werden nicht kopiert (kein Datenverlust).
+  - Backup-Dienst ohne `HOME` → restic ohne Cache; behoben.
+  - Offen bis Phase 6: Probedaten verwerfen („Produktion zurücksetzen“ im Runbook), beim Umschalten frischer Lauf.
+
 <!-- Abschnitte für QA und Deployment folgen in den jeweiligen Phasen -->
