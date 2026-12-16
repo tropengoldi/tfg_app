@@ -9,7 +9,7 @@ import { toast } from 'sonner'
 import { ConfirmDialog } from '@/components/common/confirm-dialog'
 import { TestBadge } from '@/components/common/test-badge'
 import { FinalizeDialog } from '@/components/polls/finalize-dialog'
-import { PollDayCard } from '@/components/polls/poll-day-card'
+import { AnswerSymbol, PollDayRow } from '@/components/polls/poll-day-row'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -202,7 +202,8 @@ export function PollDetail({ poll, viewerId }: PollDetailProps) {
 
       {canVote ? (
         <p className="text-sm text-muted-foreground">
-          Tipp pro Tag auf Ja, Wenn nötig oder Nein und speichere unten. Nochmal antippen nimmt die Antwort zurück.
+          Tipp pro Tag deine Antwort an und speichere unten. Nochmal antippen nimmt sie zurück; Datum antippen zeigt,
+          wer kann.
         </p>
       ) : null}
       {isOpen && !poll.isInvited ? (
@@ -215,11 +216,23 @@ export function PollDetail({ poll, viewerId }: PollDetailProps) {
         </Alert>
       ) : null}
 
-      {/* Tage */}
-      <ul className="space-y-3">
-        {summaries.map((s) => (
-          <li key={s.id}>
-            <PollDayCard
+      {/* Tage: eine Zeile pro Tag */}
+      <Card>
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border px-3 py-2 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-1 text-success">
+            <AnswerSymbol answer="yes" className="h-3.5 w-3.5" /> Ja
+          </span>
+          <span className="inline-flex items-center gap-1 text-primary">
+            <AnswerSymbol answer="maybe" className="text-xs" /> Wenn nötig
+          </span>
+          <span className="inline-flex items-center gap-1 text-destructive">
+            <AnswerSymbol answer="no" className="h-3.5 w-3.5" /> Nein
+          </span>
+        </p>
+        <ul className="divide-y divide-border">
+          {summaries.map((s) => (
+            <PollDayRow
+              key={s.id}
               summary={s}
               answer={answerFor(s)}
               canVote={canVote && !s.isPast}
@@ -227,9 +240,9 @@ export function PollDetail({ poll, viewerId }: PollDetailProps) {
               isFinal={poll.status === 'closed' && poll.finalDate === s.day}
               onAnswer={(a) => setDraft((d) => ({ ...d, [s.id]: a }))}
             />
-          </li>
-        ))}
-      </ul>
+          ))}
+        </ul>
+      </Card>
 
       {/* Verwaltung */}
       {poll.canManage ? (

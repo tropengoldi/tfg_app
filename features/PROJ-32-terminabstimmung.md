@@ -224,6 +224,9 @@ Termin fest. Der Admin kann daraus mit einem Knopf ein Tasting anlegen.
 - [x] Soll die Abstimmungsseite live aktualisieren, wenn andere abstimmen (Realtime wie beim Tasting), oder reicht
   der Stand beim Öffnen/Neuladen? **Geklärt in `/architecture` (2026-12-16):** kein Realtime. Die Seite zeigt den
   Stand beim Öffnen und nach jeder eigenen Aktion (siehe Technical Decisions).
+- [ ] **Text der Einladungsmail überarbeiten** (Wunsch des Nutzers, 2026-12-16): Der aktuelle Text in
+  `src/lib/date-poll-mail.ts` gefällt noch nicht ganz. Bei Gelegenheit gemeinsam neu formulieren, spätestens vor
+  dem Deploy. Die Unit-Tests in `date-poll-mail.test.ts` mitziehen.
 
 ## Decision Log
 
@@ -480,10 +483,12 @@ Nodemailer (Mail, schon da) und Zod (Validierung, schon da).
 - `deadline-field.tsx`: bestehendes Datumsfeld plus „Frist entfernen“
 - `poll-create-form.tsx`: Titel, Tage, Frist, Eingeladene (bestehender `ParticipantPicker`, alle vorausgewählt,
   man selbst gesperrt mit „(du)“). Feldfehler über dasselbe Zod-Schema, Startknopf fixiert über der Navigation
-- `poll-detail.tsx` + `poll-day-card.tsx`: eine Karte pro Tag mit Summen, Badges („Bester Tag“ nur solange offen,
-  „Termin“ nach dem Festlegen, „Neu – noch offen“, „vorbei“), drei Antwort-Knöpfe (`aria-pressed`, nochmal tippen =
-  zurücknehmen), aufklappbar „Wer kann?“ mit Namen und „(inaktiv)“. Speichern-Leiste fixiert, zählt die Änderungen.
-  Verwalten: Termin festlegen, Bearbeiten, Abbrechen bzw. Löschen. Admin: „Tasting anlegen“
+- `poll-detail.tsx` + `poll-day-row.tsx`: **kompakte Liste, eine Zeile pro Tag** (Nutzerwunsch nach der ersten
+  Sichtprüfung). Links Datum und Summen („2 ✓ · 1 (✓)“), Stern für den besten Tag (nur solange offen), Kalender-Symbol
+  und „Termin“ nach dem Festlegen, „neu“ bzw. „vorbei“. Antippen klappt die Namen mit Antwort bzw. „keine Angabe“
+  und „(inaktiv)“ auf. Rechts drei Antwort-Knöpfe im Doodle-Stil ✓ / (✓) / ✗ (44 px, `aria-pressed`,
+  `aria-label` Ja/Wenn nötig/Nein, nochmal tippen = zurücknehmen), darüber eine Legende. Speichern-Leiste fixiert,
+  zählt die Änderungen. Verwalten: Termin festlegen, Bearbeiten, Abbrechen bzw. Löschen. Admin: „Tasting anlegen“
 - `finalize-dialog.tsx`: Auswahl der zukünftigen Tage, bester Tag vorausgewählt (ohne Antworten: keine Vorauswahl)
 - `poll-editor.tsx`: drei Bereiche (Titel & Frist, Tage, Eingeladen), jeder speichert für sich. Rückfrage nur,
   wenn beim Entfernen bzw. Ausladen Antworten verloren gehen
@@ -497,7 +502,9 @@ Nodemailer (Mail, schon da) und Zod (Validierung, schon da).
 ### Abweichungen vom Tech Design
 - Die Speichern-Leiste merkt sich die zuletzt gespeicherten Antworten. So springen sie nach dem Speichern nicht kurz
   auf „leer“ zurück, bis der neu geladene Stand da ist (in der Sichtprüfung aufgefallen und behoben).
-- Nach dem Festlegen trägt der festgelegte Tag das Abzeichen „Termin“ statt „Bester Tag“.
+- Nach dem Festlegen trägt der festgelegte Tag die Markierung „Termin“ statt „Bester Tag“.
+- Statt einer großen Karte pro Tag gibt es eine kompakte Zeile pro Tag (auf 375 px passen etwa sechs Tage auf einen
+  Bildschirm statt knapp drei). Die Namen klappen über das Datum auf statt über eine eigene Zeile „Wer kann?“.
 
 ### Sichtprüfung (Playwright, 375 × 812, Wegwerfkonten, Hilfstest danach gelöscht)
 Übersicht leer → Abstimmung starten (Kalender passt ohne Scrollen) → abstimmen und speichern → zweite Person:
