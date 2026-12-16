@@ -1,6 +1,6 @@
 # PROJ-17: Web-Push-Benachrichtigungen
 
-## Status: Planned
+## Status: Architected
 **Created:** 2026-09-29
 **Last Updated:** 2026-12-16
 
@@ -166,6 +166,8 @@ passende Seite. Die Mail bleibt unverändert der verbindliche Kanal, Push kommt 
 ## Open Questions
 - [ ] Wie verlässlich kommen Pushes auf den Handys der Runde im Alltag an (vor allem iPhone)? Nach dem Deploy mit 2–3
   Personen ausprobieren; bei Problemen ntfy als Plan B prüfen.
+- [ ] Holt ein Antippen auf dem iPhone ein bereits offenes Whizzky (Homescreen) zuverlässig auf die Zielseite? In der
+  QA auf einem echten Gerät prüfen; notfalls öffnet Whizzky die Zielseite neu.
 
 ## Decision Log
 
@@ -189,12 +191,180 @@ passende Seite. Die Mail bleibt unverändert der verbindliche Kanal, Push kommt 
 ### Technical Decisions
 | Decision | Rationale | Date |
 |----------|-----------|------|
+| Web-Push-Standard mit eigenem VAPID-Schlüsselpaar, Paket `web-push` | Kostenlos, kein Anbieterkonto, gleich für Apple/Google/Mozilla; keine selbstgebaute Kryptografie | 2026-12-16 |
+| Minimaler eigener Service Worker (`/sw.js`), kein PWA-Framework | Nur anzeigen + öffnen; kein Offline-Caching (PRD-Non-Goal), keine verzögerten Updates | 2026-12-16 |
+| Tabelle für Geräte-Anmeldungen, Zustelladresse eindeutig, Schreiben nur über zwei RPCs (anmelden/abmelden) | Eigene Zeilen lesbar, fremde nie; geteiltes Gerät wechselt beim Einschalten zur neuen Person | 2026-12-16 |
+| Versand liest Geräte-Anmeldungen mit dem Verwaltungszugang (Service Role), nur serverseitig | Zustelladressen gelangen nie in fremde Browser; Empfänger kommen nur aus geprüften RPC-Ergebnissen | 2026-12-16 |
+| Versand nach der Antwort (`after`), parallel, mit Zeitgrenze, wirft nie | Senden und Abstimmen bleiben schnell; Push-Fehler beeinflussen Mail und Ergebnis nicht | 2026-12-16 |
+| Tote Zustelladressen (404/410) beim Versand löschen; Trigger löscht bei Deaktivierung | Automatisches Aufräumen ohne Wartungsskript | 2026-12-16 |
+| Abmelden über serverseitig lesbares Cookie mit der Zustelladresse | Funktioniert ohne JavaScript und beim erzwungenen Abmelden | 2026-12-16 |
+| Öffentlicher VAPID-Schlüssel zur Laufzeit vom Server statt `NEXT_PUBLIC_` | Keine Änderung an GitHub Actions/Image; drei reine Server-Variablen pro Umgebung | 2026-12-16 |
+| Ohne VAPID-Variablen: Push „nicht verfügbar“, Versand tut nichts | App läuft lokal und bei Fehlkonfiguration normal weiter | 2026-12-16 |
+| Leseregel `messages` um Empfänger erweitert (Empfängerliste bleibt nur für den Absender, kein Admin-Zugriff) | Ziel der Leseseite; Empfänger kennen den Text ohnehin aus der Mail | 2026-12-16 |
+| Test-Push-Limit 5/Stunde über Zähler-Tabelle + RPC (Muster PROJ-30), Fehlercode TS044 | Schutz gegen Dauerfeuer ohne Inhalte zu speichern | 2026-12-16 |
+| Link-Erkennung als reine Funktion; Whizzky-Adressen (Prod, Staging, alte Vercel-Adresse) → App-interner Link | Unit-testbar; nie HTML einfügen (kein XSS) | 2026-12-16 |
+| `/sw.js` an der Anmelde-Wache vorbei (`proxy.ts`) und ohne Cache | Service-Worker-Skripte dürfen nicht umgeleitet werden; Updates kommen sofort an | 2026-12-16 |
+| Gleichartige Pushes einer Abstimmung ersetzen einander (gemeinsames Kennzeichen) | Kein Stapel veralteter Benachrichtigungen | 2026-12-16 |
+| E2E mit simuliertem Push-Zugang und `PUSH_DRY_RUN=1`; echte Zustellung manuell auf iPhone/Android | Testbrowser empfangen keine echten Pushes | 2026-12-16 |
 
 ---
 <!-- Sections below are added by subsequent skills -->
 
 ## Tech Design (Solution Architect)
-_To be added by /architecture_
+
+### Überblick: wie ein Push entsteht
+1. **Einschalten:** Das Handy erzeugt beim Erlauben eine persönliche „Zustelladresse“ beim Push-Dienst seines
+   Herstellers (Apple, Google, Mozilla). Whizzky speichert diese Adresse zur Person.
+2. **Anlass:** Wird eine Nachricht verschickt oder eine Abstimmung gestartet, festgelegt oder abgebrochen, ermittelt
+   der Server wie bisher die Mail-Empfänger. Nach der Antwort an den Absender schickt er an alle gespeicherten
+   Zustelladressen dieser Empfänger einen kurzen, verschlüsselten Push.
+3. **Anzeige:** Auf dem Handy nimmt ein kleiner **Service Worker** den Push entgegen und zeigt die Benachrichtigung an.
+   Antippen öffnet Whizzky auf der passenden Seite bzw. holt ein offenes Whizzky-Fenster nach vorn.
+
+Für die Runde kostet das nichts: Die Push-Dienste der Hersteller sind frei, und gesendet wird vom bestehenden
+App-Server. Der Server weist sich gegenüber diesen Diensten mit einem eigenen Schlüsselpaar aus (VAPID), damit nur
+Whizzky an die gespeicherten Adressen senden kann.
+
+### A) Komponenten-Struktur
+
+```
+Profil (/profil)                                   [bestehend]
++-- Bereich „Benachrichtigungen“                   [neu]
+    +-- Zustand A: Schalter „Push auf diesem Gerät“ + Satz „wofür“
+    |   +-- Knopf „Testbenachrichtigung senden“ (nur wenn an)
+    +-- Zustand B: iPhone im Browser → Anleitung „Zum Home-Bildschirm“ (2 Sätze)
+    +-- Zustand C: Erlaubnis abgelehnt → Hinweis auf die Geräte-Einstellungen
+    +-- Zustand D: „Auf diesem Gerät nicht verfügbar“
++-- Abmelden-Knopf                                 [bestehend, ändert sich nicht sichtbar]
+
+Startseite (/)                                     [bestehend]
++-- Hinweis-Karte „Neue Nachrichten und Termine direkt aufs Handy?“   [neu]
+    +-- Link zum Bereich „Benachrichtigungen“ · Ausblenden (merkt sich das Gerät)
+
+Leseseite einer Nachricht (/nachrichten/<id>)      [neu]
++-- Kopf: Absender, Datum, ggf. Tasting-Bezug
++-- Nachrichtentext mit klickbaren Links
+|   +-- Whizzky-Links → öffnen in der App
+|   +-- fremde Links → neuer Tab
++-- Hinweis „Antworten per Mail an <Absender>“
++-- „nicht gefunden“ für alle anderen (auch Admin)
+
+Service Worker (unsichtbar, im Hintergrund des Handys)   [neu]
++-- Push empfangen → Benachrichtigung zeigen
++-- Benachrichtigung angetippt → Whizzky auf der Zielseite öffnen
+```
+
+Kein Offline-Modus: Der Service Worker speichert keine Seiten zwischen (PRD-Non-Goal), er ist nur für Pushes da.
+
+### B) Datenmodell (Alltagssprache)
+
+**Geräte-Anmeldungen für Push (neue Tabelle):** eine Zeile pro Gerät, auf dem jemand Push eingeschaltet hat.
+- Zu welcher Person sie gehört
+- Die Zustelladresse beim Push-Dienst (eindeutig, ein Gerät gehört immer genau einer Person) plus die zwei
+  Schlüssel, mit denen der Inhalt für genau dieses Gerät verschlüsselt wird
+- Eine grobe Gerätebezeichnung (z. B. „iPhone“, „Android“, „Chrome auf Windows“), nur zur Fehlersuche
+- Angelegt am, zuletzt erfolgreich benutzt am
+
+Regeln:
+- Jede Person sieht nur ihre eigenen Geräte-Anmeldungen. Schreiben läuft nur über zwei abgesicherte Funktionen:
+  „dieses Gerät anmelden“ und „dieses Gerät abmelden“.
+- Meldet sich auf einem Gerät eine andere Person an und schaltet Push ein, wechselt die Geräte-Anmeldung zu ihr
+  (geteiltes Gerät).
+- Wird jemand deaktiviert, löscht die Datenbank seine Geräte-Anmeldungen sofort. Beim Löschen eines Kontos
+  verschwinden sie mit.
+- Scheitert ein Push mit „Adresse existiert nicht mehr“, löscht der Server die Zeile.
+
+**Zähler für Test-Pushes (neue Tabelle, Muster aus PROJ-30):** wer wann einen Test-Push ausgelöst hat; höchstens
+5 pro Stunde je Person. Neuer Fehlercode **TS044** („Bitte warte kurz mit der nächsten Testbenachrichtigung.“).
+
+**Nachrichten lesen (Änderung an bestehender Regel, PROJ-16):** Bisher darf in der Datenbank nur der Absender eine
+Nachricht lesen. Neu dürfen das auch die **Empfänger dieser Nachricht** (sie haben den Text ohnehin per Mail). Die
+Empfängerliste selbst bleibt nur für den Absender sichtbar; der Admin bekommt keinen Sonderzugriff. Das ist eine
+bewusste Änderung an einer Leseregel und wird im Backend-Schritt mit Integrationstests abgesichert.
+
+**Gespeichert wird nicht:** der Inhalt der Pushes, ob einer angekommen ist, ob der Startseiten-Hinweis ausgeblendet
+wurde (das merkt sich das Gerät selbst).
+
+### C) Abläufe im Detail
+
+**Einschalten:** Der Bereich prüft, was das Gerät kann (Push vorhanden? iPhone im Browser oder vom Homescreen?
+Erlaubnis erteilt, abgelehnt oder offen?) und zeigt den passenden Zustand. Beim Einschalten: Service Worker
+anmelden → Erlaubnis anfragen → Zustelladresse erzeugen → an Whizzky übergeben. Der Schalter steht auf „an“, wenn
+das Gerät eine Zustelladresse hat **und** Whizzky sie dieser Person zuordnet.
+
+**Abmelden:** Beim Einschalten merkt sich der Browser die Zustelladresse zusätzlich in einem nur für den Server
+lesbaren Cookie. Die bestehende Abmelde-Route liest es und löscht die Geräte-Anmeldung, bevor sie die Sitzung
+beendet. Das funktioniert ohne JavaScript und auch beim erzwungenen Abmelden (z. B. „Zugang deaktiviert“).
+
+**Versand:** Ein gemeinsamer Baustein „Pushes an Personen schicken“ bekommt die Empfänger und den Inhalt, holt
+deren Geräte-Anmeldungen (nur aktive Mitglieder) und schickt parallel, mit kurzer Zeitgrenze pro Gerät. Er wirft
+nie einen Fehler nach außen. Aufgerufen wird er:
+- beim Senden einer Nachricht, nachdem die Nachricht gespeichert ist (Ziel: Leseseite). Push geht nur an
+  Empfänger, deren Mail rausging; genau die stehen auch in der Empfängerliste und dürfen die Leseseite öffnen.
+- bei Start, Einladen, Festlegen und Abbrechen einer Terminabstimmung, an dieselben Empfänger wie die Mails
+  (Ziel: die Abstimmung).
+- beim Testknopf, nur an die Geräte der eigenen Person.
+
+Der Versand passiert **nach** der Antwort an den Absender (Next.js `after`). Senden und Abstimmen werden also
+nicht langsamer, auch wenn ein Push-Dienst hängt.
+
+**Inhalte:** Titel und Text erzeugt eine kleine, unit-getestete Funktion (wie die Mailtexte aus PROJ-32), ebenso das
+Kürzen auf rund 100 Zeichen. Gleichartige Pushes einer Abstimmung ersetzen einander auf dem Handy statt sich
+zu stapeln (z. B. „Termin steht“ ersetzt die Einladung).
+
+**Links auf der Leseseite:** Eine kleine, unit-getestete Funktion zerlegt den Text in normalen Text und Links. Links
+auf die eigene App-Adresse (Produktion, Staging, alte Vercel-Adresse) werden zu App-internen Links auf denselben
+Pfad. Alles andere wird ein externer Link im neuen Tab. Der Text wird nie als HTML eingefügt, also kein Einschleusen
+von Code.
+
+**Startseiten-Hinweis:** reine Anzeige im Browser. Er prüft dieselben Gerätefähigkeiten wie der Profilbereich und
+merkt sich das Ausblenden auf dem Gerät.
+
+### D) Tech-Entscheidungen (warum so)
+- **Web-Push-Standard mit eigenem Schlüsselpaar (VAPID)** statt Firebase oder ähnlichem: kein Konto bei einem
+  Anbieter, keine Kosten, funktioniert für Apple, Google und Mozilla gleich.
+- **Bewährtes Paket `web-push`** für Verschlüsselung und Signatur. Die Kryptografie bauen wir nicht selbst nach.
+- **Handgeschriebener, minimaler Service Worker** statt eines PWA-Frameworks: Er hat nur zwei Aufgaben (anzeigen,
+  öffnen). Ein Framework brächte Offline-Caching mit, das wir laut PRD nicht wollen und das Updates verzögern kann.
+- **Zustelladressen nur auf dem Server lesen:** Beim Versand liest der Server die Geräte-Anmeldungen der Empfänger
+  mit dem Verwaltungszugang. Niemand bekommt fremde Zustelladressen in den Browser. Dafür wird der bisher nur für
+  die Admin-Funktionen genutzte Verwaltungszugang an genau dieser einen Stelle eingesetzt. Die Empfänger stammen
+  immer aus bereits geprüften Datenbank-Funktionen, nie aus einer Eingabe.
+- **Öffentlicher Schlüssel zur Laufzeit statt fest im Image:** Die Seite bekommt ihn vom Server. So reichen drei
+  neue Server-Variablen, ohne Änderung an GitHub Actions und ohne neue `NEXT_PUBLIC_`-Variable. Staging und
+  Produktion bekommen je ein eigenes Schlüsselpaar.
+- **Ohne Schlüssel kein Push:** Fehlen die Variablen (z. B. lokal), zeigt das Profil „Auf diesem Gerät nicht
+  verfügbar“, und der Versand tut nichts. Die App läuft normal weiter.
+- **Abmelden über ein Cookie** statt über JavaScript im Abmelde-Knopf: robust, auch bei erzwungenem Abmelden.
+- **Service-Worker-Datei an der Anmeldung vorbei ausliefern:** Die Datei `/sw.js` muss ohne Umleitung zum Login
+  erreichbar sein und darf nicht lange zwischengespeichert werden. Sie kommt in die Ausnahmen der „Wache“
+  (`src/proxy.ts`) und bekommt einen „nicht cachen“-Header. Das ist eine bewusste, kleine Änderung an `proxy.ts`.
+- **Tests:** Inhalte, Kürzen und Link-Erkennung als Unit-Tests. Rechte, Ummelden, Aufräumen bei Deaktivierung,
+  Testlimit und die neue Leseregel als Integrationstests gegen Staging. Die Oberfläche (Zustände, Hinweis,
+  Leseseite, Links) im E2E mit simuliertem Push-Zugang im Browser. Der Versand selbst läuft im E2E im Trockenlauf
+  (`PUSH_DRY_RUN=1`, wie beim Feedback). Echte Zustellung prüfen wir von Hand auf iPhone und Android, weil
+  Testbrowser keine echten Pushes empfangen.
+
+### E) Abhängigkeiten (Pakete)
+- `web-push`: Pushes nach dem Standard verschlüsseln, signieren und an den Push-Dienst schicken
+- `@types/web-push` (nur Entwicklung): Typen dazu
+
+### F) Neue Umgebungsvariablen (nur Server)
+| Variable | Inhalt | Wo setzen |
+|---|---|---|
+| `VAPID_PUBLIC_KEY` | öffentlicher Schlüssel (darf in den Browser, kommt aber zur Laufzeit) | `.env.local`, `/opt/whizzky/staging/app.env`, `/opt/whizzky/prod/app.env` |
+| `VAPID_PRIVATE_KEY` | privater Schlüssel, **geheim** | wie oben |
+| `VAPID_SUBJECT` | Kontakt für die Push-Dienste, z. B. `https://whizzky.melhar.de` | wie oben |
+
+Erzeugt werden die Schlüsselpaare einmalig mit einem Befehl des Pakets (je eins für Staging/lokal und Produktion).
+Die Anleitung kommt im Backend-Schritt in `.env.local.example` und ins Runbook.
+
+### G) Betroffene bestehende Teile
+- Nachricht senden (PROJ-16) und die Aktionen der Terminabstimmung (PROJ-32): je ein zusätzlicher Push-Aufruf
+- Abmelde-Route: löscht vorher die Geräte-Anmeldung
+- Profilseite: neuer Bereich; Startseite: neuer Hinweis
+- `src/proxy.ts`, `next.config.ts`: Ausnahme und Header für `/sw.js`
+- Neuigkeiten-Seite: Ankündigung beim Deploy
 
 ## QA Test Results
 _To be added by /qa_
