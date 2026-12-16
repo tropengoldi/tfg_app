@@ -41,6 +41,21 @@ export const DB_ERROR_MESSAGES: Record<string, string> = {
   TS027: 'Ungültiger Speicherort für das Foto.',
   TS028: 'Den Whisky-Steward zu bewerten ist gerade nicht möglich.',
   TS029: 'Du hast gerade viele Nachrichten geschickt – bitte versuch es später noch einmal.',
+  // PROJ-32 · Terminabstimmung
+  TS030: 'Diese Terminabstimmung gibt es nicht (mehr).',
+  TS031: 'Die Terminabstimmung ist bereits abgeschlossen.',
+  TS032: 'Du bist zu dieser Terminabstimmung nicht eingeladen.',
+  TS033: 'Dieser Tag liegt in der Vergangenheit.',
+  TS034: 'Höchstens 15 Tage pro Abstimmung.',
+  TS035: 'Eine Abstimmung braucht mindestens einen Tag.',
+  TS036: 'Lade mindestens eine weitere Person ein.',
+  TS037: 'Wer die Abstimmung gestartet hat, kann nicht ausgeladen werden.',
+  TS038: 'Eine offene Abstimmung lässt sich nicht löschen – bitte erst abbrechen.',
+  TS039: 'Du hast gerade viele Abstimmungen gestartet oder Einladungen verschickt – bitte versuch es später noch einmal.',
+  TS040: 'Mindestens eine ausgewählte Person kann nicht eingeladen werden.',
+  TS041: 'Die Frist liegt in der Vergangenheit.',
+  TS042: 'Bitte einen Titel mit höchstens 80 Zeichen eingeben.',
+  TS043: 'Dieser Tag gehört nicht (mehr) zur Abstimmung.',
 
   // --- Standard-PostgreSQL-Codes -----------------------------------------
   '23505': 'Dieser Eintrag existiert bereits.',
