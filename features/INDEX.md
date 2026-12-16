@@ -46,7 +46,7 @@
 | PROJ-29 | Steward-Bewertung durch Teilnehmer | Deployed | [PROJ-29-steward-bewertung.md](PROJ-29-steward-bewertung.md) | 2026-11-23 |
 | PROJ-30 | Feedback-Formular (Fehler & Wünsche) | Deployed | [PROJ-30-feedback-formular.md](PROJ-30-feedback-formular.md) | 2026-11-24 |
 | PROJ-31 | Self-Hosting auf Contabo (Produktion + Staging) | Deployed | [PROJ-31-self-hosting-contabo.md](PROJ-31-self-hosting-contabo.md) | 2026-12-04 |
-| PROJ-32 | Terminabstimmung (Doodle-artig) | Approved | [PROJ-32-terminabstimmung.md](PROJ-32-terminabstimmung.md) | 2026-12-16 |
+| PROJ-32 | Terminabstimmung (Doodle-artig) | Deployed | [PROJ-32-terminabstimmung.md](PROJ-32-terminabstimmung.md) | 2026-12-16 |
 
 <!-- Add features above this line -->
 
@@ -83,6 +83,9 @@ Betriebsaufgaben und kleine Bugs ohne eigene Spec. Erledigte Punkte wandern nach
 - [ ] **PROJ-28 BUG-3 (Low)** — Whisky entfernen löst das Foto vor `remove_whisky`; scheitert das
       Entfernen (Tasting genau dann gestartet), ist das Foto weg. Fix-Idee: Foto erst nach
       erfolgreichem `remove_whisky` per Service-Aufräumen bzw. `photos:cleanup` entfernen
+- [ ] **PROJ-32 BUG-1 (Low)** — Im Startformular einer Terminabstimmung bleiben Feldfehler (z. B. „Bitte einen
+      Titel eingeben.“) nach dem Korrigieren stehen, bis erneut abgeschickt wird. Fix-Idee: Feldfehler beim Ändern
+      des jeweiligen Felds zurücksetzen (`src/components/polls/poll-create-form.tsx`)
 - [ ] **PROJ-30 BUG-1 (Low)** — Ist die Sitzung abgelaufen, zeigt ein Formular beim Absenden „Keine Verbindung …“
       statt „Bitte melde dich neu an“: Die Middleware leitet den Server-Action-Aufruf vorher zur Anmeldung um. Das
       gilt app-weit für alle Formulare, nichts geht verloren. Fix-Idee: gemeinsame Meldung „Keine Verbindung oder

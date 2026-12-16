@@ -1,6 +1,6 @@
 # PROJ-32: Terminabstimmung (Doodle-artig)
 
-## Status: Approved
+## Status: Deployed
 **Created:** 2026-12-16
 **Last Updated:** 2026-12-16
 
@@ -610,8 +610,8 @@ Abstimmung. Alle Schritte grün.
 - [x] Testkonten nicht in der Auswahl normaler Mitglieder; Test-Abstimmungen nur mit Testkonten (Integration TS040)
 - [x] Alle Regeln serverseitig in der DB (Integration 30/30)
 
-#### Neuigkeiten (0/1, folgt beim Deploy)
-- [ ] Ankündigung auf `/neuigkeiten`: kommt laut Projektkonvention mit `/deploy`
+#### Neuigkeiten (1/1)
+- [x] Ankündigung auf `/neuigkeiten`: beim Deploy ergänzt (`tests/PROJ-27-neuigkeiten.spec.ts` grün)
 
 ### Edge Cases Status
 - [x] Alle Tage vergangen: Hinweis, kein festlegbarer Tag (E2E)
@@ -670,11 +670,27 @@ E2E-Suite wartet deshalb bis zu 15 s.
 - Login im Mail-Link-Test über `fillField` (WebKit-Eigenheit bei `.fill()`).
 
 ### Summary
-- **Acceptance Criteria:** 55/56 erfüllt, 1 folgt beim Deploy (Neuigkeiten)
+- **Acceptance Criteria:** 55/56 erfüllt, 1 folgt beim Deploy (Neuigkeiten); nach dem Deploy 56/56
 - **Bugs Found:** 1 total (0 critical, 0 high, 0 medium, 1 low)
 - **Security:** Pass
 - **Production Ready:** YES, nach der Neuigkeiten-Ankündigung und dem offenen Punkt „Text der Einladungsmail“
 - **Recommendation:** Deploy
 
 ## Deployment
-_To be added by /deploy_
+
+- **Produktion:** https://whizzky.melhar.de/termine
+- **Datum:** 2026-12-16
+- **Version:** `v1.21.0` (Push auf `main` → Staging, Tag → Produktion per GitHub Actions)
+- **Migration:** `20261216120000_date_polls.sql`, vom Nutzer vor dem Tag per `npm run db:push:prod` eingespielt
+- **Umgebungsvariablen:** keine neuen (Mailversand über das bestehende SMTP)
+- **Vor dem Deploy erledigt:**
+  - Mailtexte persönlich und mit Tagesliste überarbeitet (offene Frage geschlossen).
+  - Abschnitt „Neu im Dezember: Wann können wir?“ auf `/neuigkeiten` und im Claude-Doc ergänzt (AC Neuigkeiten
+    erfüllt, damit 56/56).
+- **Pre-Deploy-Checks:** Build und Lint grün, Unit 307/307, kein Secret im Diff seit `v1.20.0`
+- **Offen (Backlog):** BUG-1 (Low), stehenbleibende Feldfehler im Startformular
+- **Live zu prüfen:**
+  - Eine echte Abstimmung mit 1–2 Personen starten: Kommt die Einladungsmail mit Vornamen, Tagesliste und
+    funktionierendem Link an?
+  - Termin festlegen: Mail „Termin steht“ kommt an, der Admin-Knopf „Tasting anlegen“ füllt das Formular vor.
+  - Danach die Test-Abstimmung löschen.

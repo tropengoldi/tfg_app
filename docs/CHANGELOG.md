@@ -124,6 +124,13 @@ Funde unterwegs u. a.: Weiterleitungen aus Route-Handlern zeigten hinter dem Pro
 (→ `src/lib/app-url.ts`), abgeschnittener Anon-Key in einer GitHub-Variable (→ Prüfung im Workflow).
 Integration und E2E laufen seitdem gegen Staging; `npm run test:rls` läuft dort in einem Durchgang ohne
 Auth-Ratenlimit.
+PROJ-32 (Terminabstimmung, Doodle-artig: jedes aktive Mitglied startet unter „Termine“ eine Abstimmung über 1–15
+Tage per Date Picker, Antworten Ja / Wenn nötig / Nein mit Namen, bester Tag markiert, optionale Frist als
+Hinweis; startende Person oder Admin bearbeiten, legen den Termin fest oder brechen ab; persönliche Mails bei
+Einladung, Festlegen und Abbruch; Startseiten-Karte für offene Einladungen; Admin legt aus dem Termin ein
+vorbefülltes Tasting an) am 2026-12-16 als `v1.21.0` live (mit DB-Migration `20261216120000_date_polls.sql` —
+Tabellen `date_polls`, `date_poll_days`, `date_poll_invitees`, `date_poll_votes`, `date_poll_mail_log`, zehn RPCs,
+TS030–TS043, Mail-Limit 10/Stunde; 56/56 AC, 1 Low-Bug offen).
 Offen auf der Roadmap: PROJ-17 (Web-Push).
 Sonstige offene Arbeit siehe Post-Deploy-Backlog.
 
