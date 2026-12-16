@@ -1,6 +1,6 @@
 # PROJ-32: Terminabstimmung (Doodle-artig)
 
-## Status: Planned
+## Status: Architected
 **Created:** 2026-12-16
 **Last Updated:** 2026-12-16
 
@@ -221,8 +221,9 @@ Termin fest. Der Admin kann daraus mit einem Knopf ein Tasting anlegen.
 - Browser Support: Chromium + Mobile Safari (Playwright)
 
 ## Open Questions
-- [ ] Soll die Abstimmungsseite live aktualisieren, wenn andere abstimmen (Realtime wie beim Tasting), oder reicht
-  der Stand beim Öffnen/Neuladen? Klärt `/architecture`; aus Produktsicht reicht der Stand beim Öffnen.
+- [x] Soll die Abstimmungsseite live aktualisieren, wenn andere abstimmen (Realtime wie beim Tasting), oder reicht
+  der Stand beim Öffnen/Neuladen? **Geklärt in `/architecture` (2026-12-16):** kein Realtime. Die Seite zeigt den
+  Stand beim Öffnen und nach jeder eigenen Aktion (siehe Technical Decisions).
 
 ## Decision Log
 
@@ -254,12 +255,158 @@ Termin fest. Der Admin kann daraus mit einem Knopf ein Tasting anlegen.
 ### Technical Decisions
 | Decision | Rationale | Date |
 |----------|-----------|------|
+| Speicherung in der Datenbank (vier neue Tabellen), RLS an | Mehrere Personen auf verschiedenen Geräten arbeiten an derselben Abstimmung. Gleiches Muster wie alle bisherigen Features. | 2026-12-16 |
+| Lesen direkt mit RLS-Policies, Schreiben nur über SECURITY-DEFINER-RPCs (Direktrechte entzogen) | Projektkonvention. Rechte (startende Person/Admin/eingeladen) und Zustand (offen, Tag nicht vergangen, max. 15 Tage) werden an einer Stelle in der Datenbank geprüft. | 2026-12-16 |
+| Antworten werden pro Person in einem Rutsch gespeichert („Speichern“), nicht pro Antippen | Ein Server-Aufruf statt bis zu 15. Bei Fehlern bleibt die Eingabe im Formular erhalten (AC). | 2026-12-16 |
+| Kein Realtime auf der Abstimmungsseite; Stand beim Öffnen und nach jeder eigenen Aktion | Eine Terminabstimmung läuft über Tage, nicht über Sekunden. Realtime brächte zusätzliche Abo-Logik und Fehlerfälle ohne spürbaren Nutzen. Schließt die Open Question aus `/write-spec`. | 2026-12-16 |
+| „Heute“ und „vergangen“ nach deutscher Zeit (Europe/Berlin), in der Datenbank wie in der Oberfläche | Sonst wäre ein Tag kurz nach Mitternacht je nach Server-Zeitzone noch abstimmbar oder schon gesperrt. | 2026-12-16 |
+| Erst speichern, dann Mails; Mailfehler machen die Aktion nicht rückgängig | Anders als bei Nachrichten (PROJ-16) ist die Abstimmung selbst das Ergebnis, die Mail nur der Hinweis darauf. Fehlgeschlagene Empfänger werden der startenden Person angezeigt (AC). | 2026-12-16 |
+| Mail-Adressen der Empfänger liefert die jeweilige RPC zurück (nur aktive Eingeladene, bei Festlegen zusätzlich der Admin) | Die App kommt nie selbst an fremde Adressen. Gleiches Muster wie `resolve_message_recipients` (PROJ-16). Nach dem Mailversand wird für weitere DB-Aufrufe ein frischer Supabase-Client erzeugt (bekannter Nodemailer-Effekt aus PROJ-16). | 2026-12-16 |
+| Gleichzeitiges Festlegen/Abbrechen: Zustandswechsel nur von „offen“ aus, der zweite Aufruf erhält einen eigenen Fehlercode | Erste Aktion gewinnt, wie in der Spec gefordert. Kein Sperren in der Oberfläche nötig. | 2026-12-16 |
+| Bester Tag und Fortschritt werden beim Lesen berechnet, nicht gespeichert | Reine, unit-testbare Logik in `src/lib/` (wie Punkte und Ranglisten). Keine Gefahr veralteter Summen. | 2026-12-16 |
+| „Tasting anlegen“ öffnet das bestehende Admin-Formular mit Verweis auf die Abstimmung in der Adresse; die Seite liest Datum und Zusagen serverseitig und befüllt vor | Keine Änderung an Formular oder Speichern von Tastings (PROJ-4), keine Verknüpfung in der Datenbank nötig. | 2026-12-16 |
+| Date Picker = vorhandener shadcn-Kalender im Mehrfachauswahl-Modus, keine neue Bibliothek | `react-day-picker` ist schon installiert und wird für das Tasting-Datum genutzt. Gleiche Optik, gleiche Bedienung. | 2026-12-16 |
+| Empfängerauswahl = vorhandener `ParticipantPicker` (startende Person gesperrt) | Gleiche Bedienung wie beim Anlegen eines Tastings, kein Neubau. | 2026-12-16 |
+| Testkonten: gleiche Sichtbarkeitsregel wie überall (PROJ-26); eine von einem Testkonto gestartete Abstimmung kann nur Testkonten einladen | Normale Mitglieder sehen weder Testkonten noch Test-Abstimmungen. E2E-Tests stören die echte Runde nicht und schicken ihr keine Mails. | 2026-12-16 |
+| Neue Fehlercodes ab TS030 (z. B. „Abstimmung bereits abgeschlossen“, „nicht eingeladen“, „Tag liegt in der Vergangenheit“, „höchstens 15 Tage“) | Projektkonvention: Klasse TS, deutscher Text in der Exception und in `src/lib/errors.ts`. | 2026-12-16 |
 
 ---
 <!-- Sections below are added by subsequent skills -->
 
 ## Tech Design (Solution Architect)
-_To be added by /architecture_
+
+**Kurz gesagt:** Ein neuer Bereich „Termine“ mit vier Seiten, vier neuen Tabellen und einer Handvoll
+Datenbank-Funktionen für alle Änderungen. Fast alle Bausteine gibt es schon: Kalender, Empfängerauswahl, Mailversand,
+Testkonten-Regeln, Admin-Formular für Tastings. Es braucht keine neue Bibliothek und kein Realtime.
+
+### A) Seiten & Komponenten
+
+```
+Startseite (bestehend)
++-- Karte „Offene Terminabstimmungen“         nur wenn eingeladen zu ≥ 1 offenen
+|   +-- je Abstimmung: Titel, ggf. „Noch nicht abgestimmt“, Link
++-- dezenter Link „Termine“                     neben Nachrichten/Neuigkeiten
+
+/termine                                        Übersicht
++-- Knopf „Neue Abstimmung“
++-- Abschnitt „Offen“        (Karten: Titel, Frist, „X von Y“, eigener Status)
++-- Abschnitt „Abgeschlossen & abgebrochen“ (Karten: Titel, finaler Termin bzw. „abgebrochen“)
++-- Leerzustand
+
+/termine/neu                                    Abstimmung starten
++-- Abstimmungs-Formular (auch fürs Bearbeiten genutzt)
+    +-- Titel
+    +-- Frist (bestehendes Datumsfeld, optional)
+    +-- Tage-Auswahl (Date Picker)
+    |   +-- Monatskalender, Mehrfachauswahl, vergangene Tage gesperrt
+    |   +-- Liste der gewählten Tage, chronologisch, je mit „entfernen“
+    +-- Eingeladene (bestehender ParticipantPicker, alle vorausgewählt, man selbst gesperrt)
+    +-- Knopf „Starten“
+
+/termine/[id]                                   Abstimmung
++-- Kopf: Titel, Status, Frist, gestartet von, Fortschritt „X von Y“
++-- (abgeschlossen) Hinweisbox „Termin: Fr 16.01.“ + für Admin Knopf „Tasting anlegen“
++-- (nur startende Person/Admin, alle Tage vergangen) Hinweis „neue Tage hinzufügen oder abbrechen“
++-- Tagesliste (eine Karte pro Tag, mobil statt breiter Doodle-Tabelle)
+|   +-- Datum, Summen Ja / Wenn nötig, Markierung „bester Tag“ bzw. „Neu – noch offen“
+|   +-- eigene Antwort: drei große Knöpfe Ja / Wenn nötig / Nein   (nur eingeladen + offen + Tag nicht vergangen)
+|   +-- aufklappbar: Namen mit Antwort bzw. „keine Angabe“, Vermerk „inaktiv“
++-- Knopf „Antworten speichern“ (unten fixiert, nur bei Änderungen aktiv)
++-- Verwaltung (nur startende Person/Admin): Bearbeiten · Termin festlegen · Abbrechen · Löschen
+    +-- Dialog „Termin festlegen“: Auswahl der zukünftigen Tage, bester Tag vorausgewählt
+    +-- Bestätigungsdialoge für Abbrechen, Löschen und das Entfernen von Tagen mit Antworten
+
+/termine/[id]/bearbeiten                        nur startende Person/Admin, nur offen
++-- dasselbe Abstimmungs-Formular, vorbefüllt; bestehende Tage im Kalender markiert
+
+/admin/events/neu?abstimmung=[id]               bestehende Seite (PROJ-4)
++-- Formular vorbefüllt: Datum = Termin, Teilnehmer = aktive Ja/Wenn-nötig-Antworten
+```
+
+Die neuen Komponenten liegen gebündelt unter `src/components/polls/` (Formular, Tage-Auswahl, Tageskarte,
+Antwort-Knöpfe, Verwaltungs-Dialoge, Startseiten-Karte). Wiederverwendet werden der shadcn-Kalender, das
+`ConfirmDialog`, der `ParticipantPicker` und das `PageHeader`-Layout.
+
+### B) Datenmodell (in Alltagssprache)
+
+**Abstimmung**
+- eindeutige ID
+- Titel (1–80 Zeichen)
+- Frist (Datum, optional)
+- gestartet von (Mitglied)
+- Status: offen, abgeschlossen oder abgebrochen
+- finaler Termin (nur bei „abgeschlossen“, muss einer ihrer Tage sein)
+- angelegt am, abgeschlossen/abgebrochen am
+
+**Tag einer Abstimmung**
+- gehört zu einer Abstimmung, ein Datum
+- pro Abstimmung jedes Datum nur einmal, höchstens 15 Tage
+- angelegt am (für die Markierung „Neu – noch offen“)
+
+**Einladung**
+- Abstimmung + Mitglied (jede Person nur einmal)
+- eingeladen am
+- die startende Person ist immer eingeladen
+
+**Antwort**
+- Tag + Mitglied → „Ja“, „Wenn nötig“ oder „Nein“
+- keine Zeile = keine Angabe
+- verschwindet automatisch, wenn der Tag entfernt, die Person ausgeladen oder die Abstimmung gelöscht wird
+
+Alles liegt in der eigenen Datenbank (Supabase). Sichtbar ist eine Abstimmung samt Tagen, Einladungen und Antworten
+für Eingeladene, die startende Person und den Admin. Für alle anderen ist sie unsichtbar, so als gäbe es sie nicht.
+
+### C) Wie geschrieben wird
+
+Jede Änderung läuft über eine eigene Datenbank-Funktion, die Rechte und Zustand prüft. Die Oberfläche ruft sie über
+Server Actions auf.
+
+| Aktion | Wer | Prüft u. a. | Mail |
+|---|---|---|---|
+| Abstimmung starten | aktives Mitglied | Titel, 1–15 zukünftige Tage, ≥ 1 weitere eingeladene Person, Frist nicht vergangen | Einladung an alle außer der startenden Person |
+| Antworten speichern | eingeladen + aktiv | offen, Tag nicht vergangen | – |
+| Titel/Frist ändern | startende Person/Admin | offen | – |
+| Tage hinzufügen/entfernen | startende Person/Admin | offen, max. 15, nicht vergangen, ≥ 1 Tag bleibt | – |
+| Ein-/Ausladen | startende Person/Admin | offen, startende Person nicht ausladbar | Einladung nur an neu Eingeladene |
+| Termin festlegen | startende Person/Admin | offen, Tag gehört dazu und ist nicht vergangen | an aktive Eingeladene + Admin |
+| Abbrechen | startende Person/Admin | offen | an aktive Eingeladene |
+| Löschen | startende Person/Admin | abgeschlossen oder abgebrochen | – |
+
+Die Funktionen mit Mail geben die Empfänger-Adressen gleich mit zurück. Die Server Action verschickt danach die
+Mails über das vorhandene SMTP und meldet, an wen der Versand gescheitert ist. Die Mail-Texte (Einladung, Termin
+steht fest, abgebrochen) kommen als neue Vorlage neben die bestehenden unter `src/lib/email/`.
+
+### D) Lesen & Berechnen
+
+- **Lesen:** Je eine Server-seitige Abfrage für die Startseiten-Karte, die Übersicht `/termine` und die Detailseite
+  (neue Datei unter `src/lib/queries/`).
+- **Berechnen:** Bester Tag, Summen, Fortschritt „X von Y“, „Neu – noch offen“, „vergangen“ und die Vorbefüllung
+  für „Tasting anlegen“ sind reine Logik in `src/lib/` mit Unit-Tests. So bleibt die Regel für Gleichstände an genau
+  einer Stelle.
+- **Aktualität:** Die Seiten zeigen den Stand beim Öffnen und laden nach jeder eigenen Aktion neu. Es gibt kein
+  Realtime.
+
+### E) Sicherheit
+
+- Nur angemeldete, aktive Mitglieder. Deaktivierte werden in jeder Funktion abgewiesen.
+- Lese- und Schreibrechte setzt die Datenbank durch (RLS + Funktionen). Direkt schreiben in die Tabellen ist für
+  die App gesperrt.
+- Testkonten nach PROJ-26: Normale Mitglieder sehen sie nicht in der Auswahl und sehen keine Test-Abstimmungen. Ein
+  Testkonto kann nur Testkonten einladen.
+- Der Link aus der Mail führt über die bestehende Anmelde-Umleitung zurück zur Abstimmung. Das kann die App schon.
+
+### F) Tests
+
+- Unit: Berechnungslogik (bester Tag inkl. Gleichstand, Fortschritt, vergangene Tage, Vorbefüllung), Zod-Schemas
+- Integration gegen Staging (`test:rls`): Sichtbarkeit, Rechte je Rolle, Zustandsregeln, Obergrenzen, gleichzeitiges
+  Festlegen, Testkonten
+- E2E (Playwright, Chromium + Mobile Safari): starten → abstimmen → festlegen → „Tasting anlegen“ vorbefüllt;
+  Mails in Mailpit (Staging) bzw. Trockenlauf
+
+### G) Abhängigkeiten (Pakete)
+
+Keine neuen Pakete. Genutzt werden `react-day-picker` (Kalender, schon da), `date-fns` (Datumsformat, schon da),
+Nodemailer (Mail, schon da) und Zod (Validierung, schon da).
 
 ## QA Test Results
 _To be added by /qa_
