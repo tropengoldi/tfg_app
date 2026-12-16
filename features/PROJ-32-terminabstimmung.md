@@ -224,9 +224,12 @@ Termin fest. Der Admin kann daraus mit einem Knopf ein Tasting anlegen.
 - [x] Soll die Abstimmungsseite live aktualisieren, wenn andere abstimmen (Realtime wie beim Tasting), oder reicht
   der Stand beim Öffnen/Neuladen? **Geklärt in `/architecture` (2026-12-16):** kein Realtime. Die Seite zeigt den
   Stand beim Öffnen und nach jeder eigenen Aktion (siehe Technical Decisions).
-- [ ] **Text der Einladungsmail überarbeiten** (Wunsch des Nutzers, 2026-12-16): Der aktuelle Text in
+- [x] **Text der Einladungsmail überarbeiten** (Wunsch des Nutzers, 2026-12-16): Der aktuelle Text in
   `src/lib/date-poll-mail.ts` gefällt noch nicht ganz. Bei Gelegenheit gemeinsam neu formulieren, spätestens vor
-  dem Deploy. Die Unit-Tests in `date-poll-mail.test.ts` mitziehen.
+  dem Deploy. Die Unit-Tests in `date-poll-mail.test.ts` mitziehen. **Geklärt (2026-12-16):** persönliche
+  Anrede mit Vornamen (erstes Wort des Anzeigenamens), die Tage stehen als Liste in der Einladung (bei späteren
+  Einladungen nur noch nicht vergangene), Betreff „Wann passt's dir? <Titel>“, Ton mit etwas Whisky-Witz. „Termin
+  steht“ und „Abgesagt“ wurden im selben Stil angepasst. Jede Mail wird dafür pro Empfänger erzeugt.
 
 ## Decision Log
 

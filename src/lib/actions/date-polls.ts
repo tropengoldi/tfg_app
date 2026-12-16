@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache'
 import { appUrl } from '@/lib/app-url'
 import { getSessionContext } from '@/lib/auth'
 import { buildDatePollMail, type DatePollMailInput } from '@/lib/date-poll-mail'
+import { berlinTodayISO } from '@/lib/date-polls'
 import { sendDatePollEmails } from '@/lib/email/send-date-poll'
 import { messageForDbError } from '@/lib/errors'
 import {
@@ -64,7 +65,7 @@ function revalidatePoll(pollId?: string) {
 /** Verschickt eine Mail an alle Empfänger; liefert die Namen der nicht erreichten. */
 async function mailRecipients(
   recipients: Recipient[],
-  mail: Omit<DatePollMailInput, 'pollUrl'> & { pollId: string },
+  mail: Omit<DatePollMailInput, 'pollUrl' | 'recipientName'> & { pollId: string },
 ): Promise<string[]> {
   const list = recipients
     .filter((r) => r.recipient_email)
@@ -72,9 +73,11 @@ async function mailRecipients(
   if (list.length === 0) return []
 
   const { pollId, ...rest } = mail
-  const content = buildDatePollMail({ ...rest, pollUrl: pollUrl(pollId) })
+  const url = pollUrl(pollId)
   try {
-    const { failed } = await sendDatePollEmails(list, content)
+    const { failed } = await sendDatePollEmails(list, (r) =>
+      buildDatePollMail({ ...rest, recipientName: r.name, pollUrl: url }),
+    )
     return failed.map((f) => f.name)
   } catch (err) {
     console.error('[date-polls] Mailversand nicht möglich:', err instanceof Error ? err.message : err)
@@ -109,7 +112,7 @@ export async function createDatePollAction(input: unknown): Promise<CreateDatePo
     pollId,
     title,
     actorName: session.profile.display_name,
-    dayCount: days.length,
+    days,
     deadline,
   })
 
@@ -214,16 +217,16 @@ export async function inviteDatePollMembersAction(input: unknown): Promise<MailA
   let failedRecipients: string[] = []
   if (data && data.length > 0) {
     // Mail-Inhalt vor dem Versand lesen (danach bräuchte es einen frischen Client).
-    const [{ data: poll }, { count }] = await Promise.all([
+    const [{ data: poll }, { data: dayRows }] = await Promise.all([
       supabase.from('date_polls').select('title, deadline').eq('id', pollId).maybeSingle(),
-      supabase.from('date_poll_days').select('id', { count: 'exact', head: true }).eq('poll_id', pollId),
+      supabase.from('date_poll_days').select('day').eq('poll_id', pollId).gte('day', berlinTodayISO()),
     ])
     failedRecipients = await mailRecipients(data, {
       kind: 'invite',
       pollId,
       title: poll?.title ?? 'Terminabstimmung',
       actorName: session.profile.display_name,
-      dayCount: count ?? 0,
+      days: (dayRows ?? []).map((d) => d.day),
       deadline: poll?.deadline ?? null,
     })
   }

@@ -7,7 +7,8 @@ interface Recipient {
 
 /**
  * Verschickt eine Mail der Terminabstimmung (PROJ-32) einzeln an jeden
- * Empfänger — niemand sieht die Adressen der anderen. Feste App-Absender-
+ * Empfänger — niemand sieht die Adressen der anderen. Der Inhalt wird pro
+ * Empfänger erzeugt (persönliche Anrede). Feste App-Absender-
  * adresse, keine Reply-To (es antwortet niemand per Mail, abgestimmt wird in
  * der App).
  *
@@ -17,7 +18,7 @@ interface Recipient {
  */
 export async function sendDatePollEmails(
   recipients: Recipient[],
-  mail: { subject: string; text: string },
+  buildMail: (recipient: Recipient) => { subject: string; text: string },
 ): Promise<{ succeeded: Recipient[]; failed: Recipient[] }> {
   if (recipients.length === 0) return { succeeded: [], failed: [] }
 
@@ -29,6 +30,7 @@ export async function sendDatePollEmails(
   await Promise.all(
     recipients.map(async (r) => {
       try {
+        const mail = buildMail(r)
         await transport.sendMail({ from, to: r.email, subject: mail.subject, text: mail.text })
         succeeded.push(r)
       } catch {
