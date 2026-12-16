@@ -52,6 +52,7 @@ export default defineConfig({
     // PROJ-30: Feedback-Mails im Testlauf nicht wirklich verschicken. Gilt nur
     // für einen von Playwright gestarteten Server — läuft schon einer, muss er
     // selbst mit FEEDBACK_DRY_RUN=1 gestartet sein.
-    env: { FEEDBACK_DRY_RUN: '1' },
+    // PROJ-17: ebenso keine echten Pushes.
+    env: { FEEDBACK_DRY_RUN: '1', PUSH_DRY_RUN: '1' },
   },
 })

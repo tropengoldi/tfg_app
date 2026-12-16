@@ -1,6 +1,6 @@
 # PROJ-17: Web-Push-Benachrichtigungen
 
-## Status: Architected
+## Status: In Progress
 **Created:** 2026-09-29
 **Last Updated:** 2026-12-16
 
@@ -365,6 +365,79 @@ Die Anleitung kommt im Backend-Schritt in `.env.local.example` und ins Runbook.
 - Profilseite: neuer Bereich; Startseite: neuer Hinweis
 - `src/proxy.ts`, `next.config.ts`: Ausnahme und Header für `/sw.js`
 - Neuigkeiten-Seite: Ankündigung beim Deploy
+
+## Backend-Implementierung
+
+**Migration** `supabase/migrations/20261217120000_web_push.sql`
+- Tabelle `push_subscriptions`:
+  - Spalten: Person, `endpoint` (eindeutig, nur https), `p256dh`, `auth`, `device_label`, `created_at`,
+    `last_used_at`
+  - Lesen: RLS nur eigene Zeilen
+  - Schreiben: Direktrechte entzogen; Kaskade beim Löschen des Kontos
+- Tabelle `push_test_log`: reiner Zähler (Muster PROJ-30), für Mitglieder komplett gesperrt.
+- RPC `save_push_subscription(endpoint, p256dh, auth, device_label)`:
+  - nur aktives Mitglied (TS004), ungültige Werte → TS045
+  - Upsert auf die Zustelladresse: Ein geteiltes Gerät wechselt zur aufrufenden Person.
+- RPC `delete_push_subscription(endpoint)`: nur eigene Geräte. Auch Deaktivierte dürfen das, damit das Abmelden immer
+  aufräumen kann.
+- RPC `register_push_test()`: höchstens 5 pro Person und Stunde (TS044), mit Advisory-Lock.
+- Trigger `profiles_push_cleanup_on_deactivate`: Wechselt `is_active` auf false, werden alle Geräte-Anmeldungen der
+  Person gelöscht.
+- Nachrichten:
+  - Hilfsfunktion `is_message_recipient(message)` (aktiv + Empfänger) und neue Policy
+    `messages_select_recipient`.
+  - `message_recipients` bleibt nur für den Absender lesbar, der Admin bekommt keinen Sonderzugriff.
+
+**Fehlercodes:** TS044 Test-Push-Limit, TS045 ungültige Geräte-Anmeldung (`src/lib/errors.ts`).
+
+**App-Code**
+- `src/lib/push-content.ts`:
+  - Push-Inhalte: Nachricht, Einladung „Tasting Anfrage“, „Termin steht“, „Abgesagt“, Test
+  - Kürzen auf 100 Zeichen
+  - Gerätebezeichnung aus dem User-Agent
+- `src/lib/message-links.ts`: zerlegt den Nachrichtentext in Text, App-interne Links (Produktion, Staging, alte
+  Vercel-Adresse, `NEXT_PUBLIC_SITE_URL`) und externe Links. App-interne Pfade laufen über `safeInternalPath`.
+- `src/lib/schemas/push.ts`: Zustelladresse (https, bis 2048 Zeichen), Schlüssel im base64url-Format.
+- `src/lib/push/config.ts`:
+  - VAPID-Variablen; ohne sie gilt „nicht verfügbar“
+  - `PUSH_DRY_RUN`
+  - Cookie-Name `whizzky_push_endpoint`
+- `src/lib/push/send.ts` `sendPushToProfiles(ids, payload)`:
+  - liest die Geräte aktiver Empfänger mit dem Verwaltungszugang
+  - sendet parallel (TTL 24 h, Zeitgrenze 10 s)
+  - löscht 404/410-Anmeldungen, setzt `last_used_at`
+  - wirft nie, liefert die Zahl der Zustellungen
+- `src/lib/actions/push.ts`:
+  - `savePushSubscriptionAction`: setzt zusätzlich das httpOnly-Cookie mit der Zustelladresse
+  - `deletePushSubscriptionAction`
+  - `checkPushSubscriptionAction`: Schalterstellung
+  - `sendTestPushAction`: Limit, dann Versand an die eigenen Geräte; Fehlermeldung, wenn nichts ankam
+- Anbindung über `after()` von Next.js (Versand nach der Antwort):
+  - `sendMessageAction`: nur an Empfänger mit geglückter Mail, Ziel `/nachrichten/<id>`
+  - `mailRecipients` in `src/lib/actions/date-polls.ts`: Start, Einladen, Festlegen, Abbrechen an dieselben
+    Empfänger wie die Mail
+- Abmelde-Route `src/app/auth/abmelden/route.ts`: liest das Cookie, löscht die Geräte-Anmeldung vor `signOut` und
+  entfernt das Cookie.
+- Umgebung:
+  - `.env.local.example` und `deploy/app/app.env.example`: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`,
+    `VAPID_SUBJECT`
+  - `playwright.config.ts`: `PUSH_DRY_RUN=1`
+- Paket: `web-push` 4.0 (ESM, benannte Exporte), dazu `@types/web-push`.
+- `src/lib/supabase/admin.ts`: Kommentar um die zweite vorgesehene Verwendung (Push-Versand) ergänzt.
+
+**Tests**
+- Unit:
+  - `push-content.test.ts`, `message-links.test.ts`, `schemas/push.test.ts`: 23 neue Tests
+  - gesamt 330/330
+- Integration `src/lib/supabase/__tests__/push.integration.test.ts`:
+  - Anmelden, Ummelden, TS045, anonym, kein Direktschreiben, Abmelden nur eigene
+  - Trigger bei Deaktivierung, Kaskade, TS044
+  - Leseregel Nachrichten: Empfänger ja, Liste nein, Außenstehende, Admin und Deaktivierte nein, kein Ändern
+
+**Abweichungen vom Tech Design**
+- Die Gerätebezeichnung ermittelt der Server aus dem User-Agent, statt sie vom Browser zu übernehmen (verlässlicher,
+  keine freie Eingabe).
+- `/sw.js` samt Ausnahme in `src/proxy.ts` und Cache-Header kommen im Frontend-Schritt.
 
 ## QA Test Results
 _To be added by /qa_

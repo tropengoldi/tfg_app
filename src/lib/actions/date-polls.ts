@@ -1,6 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { after } from 'next/server'
 
 import { appUrl } from '@/lib/app-url'
 import { getSessionContext } from '@/lib/auth'
@@ -8,6 +9,8 @@ import { buildDatePollMail, type DatePollMailInput } from '@/lib/date-poll-mail'
 import { berlinTodayISO } from '@/lib/date-polls'
 import { sendDatePollEmails } from '@/lib/email/send-date-poll'
 import { messageForDbError } from '@/lib/errors'
+import { pollPush } from '@/lib/push-content'
+import { sendPushToProfiles } from '@/lib/push/send'
 import {
   addDatePollDaysSchema,
   createDatePollSchema,
@@ -35,7 +38,7 @@ export type ActionResult = { error: string } | { ok: true }
 export type MailActionResult = { error: string } | { ok: true; failedRecipients: string[] }
 export type CreateDatePollResult = { error: string } | { ok: true; pollId: string; failedRecipients: string[] }
 
-type Recipient = { recipient_email: string; recipient_name: string }
+type Recipient = { recipient_id: string; recipient_email: string; recipient_name: string }
 
 const RELOGIN = 'Bitte melde dich neu an.'
 
@@ -74,6 +77,17 @@ async function mailRecipients(
 
   const { pollId, ...rest } = mail
   const url = pollUrl(pollId)
+
+  // PROJ-17: Push zusätzlich zur Mail an dieselben Empfänger, nach der Antwort.
+  const payload = pollPush(
+    rest.kind === 'invite'
+      ? { kind: 'invite', pollId, title: rest.title, actorName: rest.actorName, dayCount: rest.days?.length ?? 0 }
+      : rest.kind === 'finalized'
+        ? { kind: 'finalized', pollId, title: rest.title, actorName: rest.actorName, finalDate: rest.finalDate }
+        : { kind: 'cancelled', pollId, title: rest.title, actorName: rest.actorName },
+  )
+  const pushIds = recipients.filter((r) => r.recipient_id).map((r) => r.recipient_id)
+  after(() => sendPushToProfiles(pushIds, payload))
   try {
     const { failed } = await sendDatePollEmails(list, (r) =>
       buildDatePollMail({ ...rest, recipientName: r.name, pollUrl: url }),

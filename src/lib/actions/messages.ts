@@ -1,10 +1,13 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { after } from 'next/server'
 
 import { getSessionContext } from '@/lib/auth'
 import { sendMessageEmails } from '@/lib/email/send-message'
 import { messageForDbError } from '@/lib/errors'
+import { messagePush } from '@/lib/push-content'
+import { sendPushToProfiles } from '@/lib/push/send'
 import { sendMessageSchema } from '@/lib/schemas/messages'
 import { createClient } from '@/lib/supabase/server'
 
@@ -83,14 +86,24 @@ export async function sendMessageAction(input: unknown): Promise<ActionResult> {
   }
 
   const supabaseAfterSend = await createClient()
+  const reachedIds = resolved.data
+    .filter((r) => succeeded.some((s) => s.email === r.recipient_email))
+    .map((r) => r.recipient_id)
   const recorded = await supabaseAfterSend.rpc('record_sent_message', {
     p_body: body,
     p_event_id: eventId ?? undefined,
-    p_recipient_ids: resolved.data
-      .filter((r) => succeeded.some((s) => s.email === r.recipient_email))
-      .map((r) => r.recipient_id),
+    p_recipient_ids: reachedIds,
   })
   if (recorded.error) return { error: messageForDbError(recorded.error) }
+
+  // PROJ-17: Push zusätzlich zur Mail, erst nach der Antwort an den Absender.
+  // Nur an Empfänger, deren Mail rausging — genau die stehen in der
+  // Empfängerliste und dürfen die Leseseite öffnen.
+  const messageId = recorded.data
+  if (messageId) {
+    const payload = messagePush({ senderName: session.profile.display_name, body, messageId })
+    after(() => sendPushToProfiles(reachedIds, payload))
+  }
 
   revalidatePath('/nachrichten')
   return { ok: true }

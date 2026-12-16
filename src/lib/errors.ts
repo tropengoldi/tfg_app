@@ -56,6 +56,8 @@ export const DB_ERROR_MESSAGES: Record<string, string> = {
   TS041: 'Die Frist liegt in der Vergangenheit.',
   TS042: 'Bitte einen Titel mit höchstens 80 Zeichen eingeben.',
   TS043: 'Dieser Tag gehört nicht (mehr) zur Abstimmung.',
+  TS044: 'Bitte warte kurz mit der nächsten Testbenachrichtigung.',
+  TS045: 'Die Geräte-Anmeldung für Benachrichtigungen ist ungültig.',
 
   // --- Standard-PostgreSQL-Codes -----------------------------------------
   '23505': 'Dieser Eintrag existiert bereits.',
