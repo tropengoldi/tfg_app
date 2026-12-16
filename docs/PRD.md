@@ -113,7 +113,8 @@ der GitHub-Environments (werden beim Bauen ins Image eingebacken). Details:
   und ein Freitextfeld
 - **Keine Einladung von Gästen außerhalb der Runde** — geschlossener Nutzerkreis
 - **Keine parallelen Tastings** an unterschiedlichen Orten zur selben Zeit
-- **Keine native App**, keine Push-Benachrichtigungen, keine Offline-Fähigkeit
+- **Keine native App**, keine Offline-Fähigkeit. Push-Benachrichtigungen nur als Web Push zusätzlich zur Mail
+  (PROJ-17: neue Nachrichten und Terminabstimmungen), kein Drittanbieter-Dienst
 - **Keine Auswertungen über die Runde hinweg** — die persönliche Bilanz auf der Profil-Seite
   (eigene Tastings, mitgebrachte Whiskies, beste Platzierung, Punkteschnitt) ist Teil von
   PROJ-10. Gruppenweite Ranglisten („wer vergibt die härtesten Noten") sind es nicht.
