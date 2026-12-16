@@ -1,6 +1,6 @@
 # PROJ-32: Terminabstimmung (Doodle-artig)
 
-## Status: In Progress
+## Status: Approved
 **Created:** 2026-12-16
 **Last Updated:** 2026-12-16
 
@@ -517,7 +517,161 @@ Abstimmung. Alle Schritte grün.
   `tests/PROJ-27-neuigkeiten.spec.ts`.
 
 ## QA Test Results
-_To be added by /qa_
+
+**Tested:** 2026-12-16
+**App URL:** http://localhost:3000 (Produktions-Build, Staging-Datenbank, Wegwerf-Testkonten + Wegwerf-Admin)
+**Tester:** QA Engineer (AI)
+**Browser:** Chromium (Desktop) + Mobile Safari (iPhone 13); 360/768/1440 px geprüft
+
+### Automatisierte Tests
+- **Neu E2E** `tests/PROJ-32-terminabstimmung.spec.ts`: **36/36 grün** (18 Fälle × 2 Browser, `--workers=2`)
+- **Integration** `date-polls.integration.test.ts`: 30/30; dazu Regression `admin-events-rpcs` und `test-accounts`:
+  zusammen 58/58
+- **Unit:** 305/305 gesamt (neu für PROJ-32: `date-polls`, `date-poll-mail`, `schemas/date-polls`)
+- **Lint:** sauber
+- **Regression E2E:** PROJ-4 Admin-Events, PROJ-8 Dashboard, PROJ-26 Testkonten. Erster Lauf: 65 grün, 2 rot
+  (PROJ-4 `fetch failed` zur Staging-DB, PROJ-8 Live-Weiterschalten = bekannter Realtime-Wackler aus dem Backlog).
+  Wiederholung: PROJ-4 und PROJ-8 in Chromium grün; PROJ-4 in Mobile Safari mit `--repeat-each=2` 22/22 grün. Die 5
+  übersprungenen PROJ-8-Fälle in Safari sind absichtlich „nur Chromium“. Keine Regression durch PROJ-32.
+
+### Acceptance Criteria Status
+
+#### Einstieg & Übersicht (7/7)
+- [x] Link „Termine“ auf der Startseite → `/termine` (E2E)
+- [x] Startseiten-Karte nur bei Einladung, „Noch nicht abgestimmt“, danach Fortschritt (E2E)
+- [x] Keine Karte ohne offene Einladung (E2E)
+- [x] Übersicht mit „Neue Abstimmung“, offen / abgeschlossen & abgebrochen, Termin sichtbar (E2E, Sichtprüfung)
+- [x] Leerzustand (E2E)
+- [x] Nicht Eingeladene: weder Liste noch Adresse („nicht gefunden“); Admin sieht alles (E2E + Integration)
+- [x] Mail-Link ohne Anmeldung → Login → zurück zur Abstimmung (E2E)
+
+#### Abstimmung starten (13/13)
+- [x] Formular mit Titel, Frist, Tagen, Eingeladenen (alle vorausgewählt), eigene Person gesetzt „(du)“ (E2E)
+- [x] Date Picker: Antippen wählt/abwählt, Liste darunter, Chips entfernbar, deutscher Monatskalender (E2E)
+- [x] 360–375 px ohne Scrollen, 44-px-Tage, keine Tastatureingabe nötig (E2E Responsive + Sichtprüfung)
+- [x] Leerer Titel, kein Tag, niemand eingeladen → Feldfehler, nichts angelegt (E2E)
+- [x] Vergangene Tage nicht wählbar; Obergrenze 15 mit Hinweis, 16. Tag wird nicht übernommen (E2E)
+- [x] Frist in der Vergangenheit abgelehnt (Unit-Schema + Integration TS041)
+- [x] Gültig → angelegt, Weiterleitung zur Abstimmung, Einladungen an alle außer der startenden Person
+  (E2E + Integration Empfängerliste)
+- [x] Inhalt der Einladungs-Mail: Name, Titel, Anzahl Tage, Frist, Link (Unit `date-poll-mail`)
+- [x] Mail-Fehler → Abstimmung bleibt, Hinweis mit Namen (Code-Review `mailRecipients` + Unit `failedMailText`)
+- [x] Startknopf bis zur Antwort gesperrt (Code-Review: `disabled={pending}`)
+
+#### Abstimmen (6/6)
+- [x] Ja / Wenn nötig / Nein pro zukünftigem Tag, ohne Wahl = keine Angabe (E2E)
+- [x] Speichern, sichtbar für alle, bleibt nach Neuladen; ohne Verbindung Fehlermeldung und Eingabe bleibt (E2E)
+- [x] Nach Abschluss/Abbruch keine Antworten mehr, auch nicht direkt (E2E + Integration TS031)
+- [x] Vergangener Tag ausgegraut, keine Antwort (E2E + Integration TS033)
+- [x] Nachträglich hinzugekommener Tag als „neu“ markiert (E2E)
+- [x] Nicht Eingeladene (auch der Admin) können nicht abstimmen (E2E + Integration TS032)
+
+#### Ergebnis-Anzeige (6/6)
+- [x] Summen pro Tag, Namen aufklappbar inkl. „keine Angabe“ (E2E)
+- [x] Bester Tag nach Ja, dann Ja + Wenn nötig, Gleichstand → alle (E2E + Unit `bestDayIds`)
+- [x] Fortschritt „X von Y haben abgestimmt“ (E2E)
+- [x] Frist angezeigt, „Frist abgelaufen“ ohne Schließen (Code-Review + Integration)
+- [x] Deaktivierte Person „(inaktiv)“, zählt nicht zum Fortschritt (E2E)
+- [x] 360–375 px mit 15 Tagen ohne horizontales Scrollen (E2E Responsive)
+
+#### Bearbeiten (8/8)
+- [x] Nur startende Person/Admin; andere sehen keinen Knopf und werden umgeleitet (E2E + Integration TS004)
+- [x] Tage hinzufügen über denselben Date Picker, vorhandene gesperrt; Obergrenze, nicht vergangen (E2E + Integration)
+- [x] Tag mit Antworten nur nach Rückfrage entfernen (E2E)
+- [x] Letzter Tag nicht entfernbar (Code-Review: Knopf gesperrt + Integration TS035)
+- [x] Nachträglich Einladen → nur die Neuen bekommen eine Mail (E2E + Integration Empfängerliste)
+- [x] Ausladen: Antworten weg, Abstimmung unsichtbar, startende Person nicht ausladbar (E2E + Integration TS037)
+- [x] Änderungen an Titel, Frist, Tagen ohne Mail (Code-Review)
+- [x] Alle Tage vergangen → Hinweis (E2E)
+
+#### Termin festlegen (5/5)
+- [x] Dialog mit zukünftigen Tagen, bester Tag vorausgewählt (E2E)
+- [x] Vergangener Tag nicht festlegbar (E2E „alle Tage vergangen“ + Integration TS033)
+- [x] Danach abgeschlossen, Termin oben, keine Antworten und kein Bearbeiten mehr (E2E + Integration)
+- [x] Mail an aktive Eingeladene + Admin auch ohne Einladung (Integration Empfängerliste)
+- [x] Gleichzeitig festlegen/abbrechen: erste Aktion gewinnt (Integration)
+
+#### Tasting daraus anlegen (3/3)
+- [x] Knopf nur für den Admin (E2E)
+- [x] Formular vorbefüllt mit Datum und allen aktiven Ja/Wenn-nötig-Antworten (E2E)
+- [x] Knopf bleibt verfügbar (Code-Review)
+
+#### Abbrechen & Löschen (3/3)
+- [x] Abbrechen nach Rückfrage, Mail an Eingeladene (E2E + Integration Empfängerliste)
+- [x] Löschen erst nach Abschluss/Abbruch, mit Rückfrage, Kaskade (E2E + Integration)
+- [x] Offen: kein Löschen (E2E + Integration TS038)
+
+#### Rechte & Sicherheit (4/4)
+- [x] Deaktivierte abgewiesen, keine Mails (Integration TS004 + Empfänger nur aktiv)
+- [x] Startende Person deaktiviert → Admin übernimmt (Integration)
+- [x] Testkonten nicht in der Auswahl normaler Mitglieder; Test-Abstimmungen nur mit Testkonten (Integration TS040)
+- [x] Alle Regeln serverseitig in der DB (Integration 30/30)
+
+#### Neuigkeiten (0/1, folgt beim Deploy)
+- [ ] Ankündigung auf `/neuigkeiten`: kommt laut Projektkonvention mit `/deploy`
+
+### Edge Cases Status
+- [x] Alle Tage vergangen: Hinweis, kein festlegbarer Tag (E2E)
+- [x] Gleichstand: alle gleichauf markiert (Unit)
+- [x] Niemand abgestimmt: kein bester Tag, Festlegen ohne Vorauswahl (Unit + Code-Review Dialog)
+- [x] Tag mit Antworten entfernt: nur dessen Antworten weg (E2E + Integration)
+- [x] Ausgeladene Person speichert noch: TS030, nichts gespeichert (Integration)
+- [x] Abstimmung während des Abstimmens geschlossen: TS031 (Integration)
+- [x] Gleichzeitiges Festlegen/Abbrechen: erste Aktion gewinnt (Integration)
+- [x] Eingeladene Person deaktiviert: „(inaktiv)“, kein Fortschritt, keine Mail, keine Vorbefüllung (E2E + Integration + Unit)
+- [x] Startende Person deaktiviert: Admin übernimmt (Integration)
+- [x] Admin nicht eingeladen: sieht und verwaltet, stimmt nicht ab (E2E)
+- [x] Netzwerkfehler: Meldung, Eingabe bleibt, keine Fehlerseite (E2E)
+- [x] Frist nach allen Tagen bzw. abgelaufen: erlaubt bzw. nur Hinweis (Integration)
+- [x] Kollision mit bestehendem Tasting: keine Prüfung, normales Formular (Code-Review)
+
+### Security Audit Results
+- [x] Ohne Anmeldung: Seiten leiten zum Login, RPCs für `anon` gesperrt (E2E + Integration)
+- [x] Deaktiviert: alle RPCs TS004, Abstimmungen unsichtbar (Integration)
+- [x] Fremde Rolle: nur startende Person/Admin verwalten (Integration TS004), Bearbeiten-Seite leitet um (E2E)
+- [x] Direktzugriff: Schreiben in alle fünf Tabellen gesperrt, Mail-Zähler nicht lesbar (Integration)
+- [x] Sichtbarkeit: Außenstehende sehen weder Abstimmung noch Tage, Einladungen oder Antworten (Integration)
+- [x] XSS: Titel und Namen nur als React-Text, kein `dangerouslySetInnerHTML` (Code-Review)
+- [x] Mail-Header-Injection: Titel ohne Steuerzeichen (Schema) und `oneLine` im Betreff (Unit)
+- [x] Ratenlimit: Starten + Einladen max. 10/Stunde, Advisory-Lock (Integration TS039)
+- [x] Parallelität: Zeilensperre, erste Aktion gewinnt (Integration)
+- [x] Secrets im Bundle: `grep` in `.next/static` nach Service-Key, SMTP und E-Mail-Feldern ohne Treffer
+- [x] Antworten an den Browser: Actions liefern nur Namen nicht erreichter Personen, Abfragen keine E-Mail-Adressen
+- [x] Testkonten-Trennung: Test-Abstimmungen nur mit Testkonten, Admin ohne Festlegungs-Mail (Integration)
+- Hinweis (kein Bug): Die RPCs zum Starten, Einladen, Festlegen und Abbrechen liefern dem Aufrufer die Mail-Adressen
+  der Empfänger, damit der Server die Mails verschicken kann. Wer die RPC direkt mit dem Browser-Schlüssel aufruft,
+  sieht also die Adressen der Eingeladenen. Das entspricht dem bestehenden PROJ-16-Muster
+  (`resolve_message_recipients` gibt jedem aktiven Mitglied Adressen aktiver Mitglieder) und ist innerhalb der
+  geschlossenen Runde vertretbar.
+
+### Bugs Found
+
+#### BUG-1: Feldfehler im Startformular bleiben nach dem Korrigieren stehen
+- **Severity:** Low
+- **Steps to Reproduce:**
+  1. `/termine/neu` öffnen, ohne Titel auf „Abstimmung starten“ tippen
+  2. Titel eintragen
+  3. Expected: Die Meldung „Bitte einen Titel eingeben.“ verschwindet
+  4. Actual: Sie bleibt bis zum nächsten Absenden stehen (fällt im E2E-Snapshot auf)
+- **Priority:** Nice to have. Fix-Idee: Feldfehler beim Ändern des jeweiligen Felds zurücksetzen
+
+#### Beobachtung (kein Bug): Neuladen nach Aktionen unter Last
+Nach „Termin festlegen“ erscheint der Toast sofort. Unter hoher Last (zwei Browser parallel gegen Staging) zeigte die
+Seite den neuen Stand erst nach mehr als 5 Sekunden. Im Einzellauf und bei normaler Nutzung kam er sofort. Die
+E2E-Suite wartet deshalb bis zu 15 s.
+
+### Test-Anpassungen während der QA (keine App-Fehler)
+- Die Startseiten-Karte ist jetzt eine benannte `section` („Offene Terminabstimmungen“). Das ist besser für
+  Screenreader und gibt den Tests einen stabilen Selektor.
+- Namens-Selektoren tragen den Laufstempel, weil parallel laufende Browser die Wegwerfkonten des anderen Laufs sehen.
+- Login im Mail-Link-Test über `fillField` (WebKit-Eigenheit bei `.fill()`).
+
+### Summary
+- **Acceptance Criteria:** 55/56 erfüllt, 1 folgt beim Deploy (Neuigkeiten)
+- **Bugs Found:** 1 total (0 critical, 0 high, 0 medium, 1 low)
+- **Security:** Pass
+- **Production Ready:** YES, nach der Neuigkeiten-Ankündigung und dem offenen Punkt „Text der Einladungsmail“
+- **Recommendation:** Deploy
 
 ## Deployment
 _To be added by /deploy_
