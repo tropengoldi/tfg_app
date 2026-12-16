@@ -20,6 +20,8 @@ interface ParticipantPickerProps {
   lockedId?: string
   /** diese Personen tauchen gar nicht in der Liste auf (PROJ-11: der Helfer) */
   excludeIds?: string[]
+  /** Zusatz hinter der gesperrten Person (Standard: „(Gastgeber)“) */
+  lockedLabel?: string
 }
 
 export function ParticipantPicker({
@@ -28,6 +30,7 @@ export function ParticipantPicker({
   onChange,
   lockedId,
   excludeIds,
+  lockedLabel = '(Gastgeber)',
 }: ParticipantPickerProps) {
   const visible = excludeIds?.length
     ? members.filter((m) => !excludeIds.includes(m.id))
@@ -66,7 +69,7 @@ export function ParticipantPicker({
               {m.display_name}
               {m.is_test ? <TestBadge className="ml-2" /> : null}
               {locked ? (
-                <span className="ml-2 text-xs text-muted-foreground">(Gastgeber)</span>
+                <span className="ml-2 text-xs text-muted-foreground">{lockedLabel}</span>
               ) : null}
             </Label>
           </li>

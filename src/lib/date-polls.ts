@@ -227,3 +227,10 @@ export function prefillParticipantIds(input: {
     .filter((v) => v.dayId === input.finalDayId && v.answer !== 'no' && active.has(v.profileId))
     .map((v) => v.profileId)
 }
+
+/** Hinweis, wenn die Mail nicht alle erreicht hat (Namen der nicht erreichten). */
+export function failedMailText(names: string[]): string {
+  if (names.length === 0) return ''
+  const list = names.length <= 3 ? names.join(', ') : `${names.slice(0, 3).join(', ')} und ${names.length - 3} weitere`
+  return `Gespeichert – aber die Mail hat ${list} nicht erreicht. Sag am besten kurz selbst Bescheid.`
+}

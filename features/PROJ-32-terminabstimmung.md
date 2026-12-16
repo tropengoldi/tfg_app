@@ -456,6 +456,59 @@ Nodemailer (Mail, schon da) und Zod (Validierung, schon da).
 - **Frist-Parameter:** Die RPCs erwarten `null` für „keine Frist“ ausdrücklich (kein Standardwert). Die Action
   schickt `null`, nicht `undefined`.
 
+## Frontend-Implementierung
+
+**Stand 2026-12-16:** umgesetzt, `tsc` und Lint sauber, Sichtprüfung bei 375 px (Chromium) bestanden.
+
+### Seiten
+- `src/app/(app)/termine/page.tsx` (+ `loading.tsx`, `error.tsx`): Übersicht mit „Neue Abstimmung“, Abschnitt
+  „Offen“ und „Abgeschlossen & abgebrochen“, Leerzustand
+- `src/app/(app)/termine/neu/page.tsx`: Abstimmung starten
+- `src/app/(app)/termine/[pollId]/page.tsx` (+ `not-found.tsx`): Abstimmen, Ergebnis, Verwalten. Ungültige oder
+  unsichtbare IDs → „Nicht gefunden“
+- `src/app/(app)/termine/[pollId]/bearbeiten/page.tsx`: nur startende Person/Admin und nur offen, sonst Umleitung
+  zur Abstimmung
+- Startseite `src/app/(app)/page.tsx`: Karte „Offene Terminabstimmungen“ (nur wenn eingeladen, mit „Noch nicht
+  abgestimmt“) und Link „Termine“
+- Admin `src/app/(admin)/admin/events/neu/page.tsx`: `?abstimmung=<id>` befüllt Datum und Teilnehmer vor, mit
+  Hinweis, dass Gastgeber und Ort noch fehlen
+
+### Komponenten (`src/components/polls/`)
+- `day-multi-picker.tsx`: Date Picker auf Basis des shadcn-Kalenders (`mode="multiple"`, deutsch, Wochenbeginn
+  Montag, Tippflächen 44 px). Vergangene Tage gesperrt, vorhandene Tage durchgestrichen, Obergrenze 15 mit Hinweis.
+  Darunter die gewählten Tage als entfernbare Chips
+- `deadline-field.tsx`: bestehendes Datumsfeld plus „Frist entfernen“
+- `poll-create-form.tsx`: Titel, Tage, Frist, Eingeladene (bestehender `ParticipantPicker`, alle vorausgewählt,
+  man selbst gesperrt mit „(du)“). Feldfehler über dasselbe Zod-Schema, Startknopf fixiert über der Navigation
+- `poll-detail.tsx` + `poll-day-card.tsx`: eine Karte pro Tag mit Summen, Badges („Bester Tag“ nur solange offen,
+  „Termin“ nach dem Festlegen, „Neu – noch offen“, „vorbei“), drei Antwort-Knöpfe (`aria-pressed`, nochmal tippen =
+  zurücknehmen), aufklappbar „Wer kann?“ mit Namen und „(inaktiv)“. Speichern-Leiste fixiert, zählt die Änderungen.
+  Verwalten: Termin festlegen, Bearbeiten, Abbrechen bzw. Löschen. Admin: „Tasting anlegen“
+- `finalize-dialog.tsx`: Auswahl der zukünftigen Tage, bester Tag vorausgewählt (ohne Antworten: keine Vorauswahl)
+- `poll-editor.tsx`: drei Bereiche (Titel & Frist, Tage, Eingeladen), jeder speichert für sich. Rückfrage nur,
+  wenn beim Entfernen bzw. Ausladen Antworten verloren gehen
+- `poll-list.tsx`, `open-polls-card.tsx`: Übersicht und Startseiten-Karte (ohne Test-Abzeichen, PROJ-26 BUG-2)
+
+### Kleine Änderungen an Bestehendem
+- `ParticipantPicker`: optionales `lockedLabel` (Standard weiterhin „(Gastgeber)“)
+- `getDatePoll` liefert zusätzlich `isTest` (Mitgliederauswahl beim Bearbeiten)
+- `failedMailText()` in `src/lib/date-polls.ts` (+ Unit-Test): Hinweis, wen die Mail nicht erreicht hat
+
+### Abweichungen vom Tech Design
+- Die Speichern-Leiste merkt sich die zuletzt gespeicherten Antworten. So springen sie nach dem Speichern nicht kurz
+  auf „leer“ zurück, bis der neu geladene Stand da ist (in der Sichtprüfung aufgefallen und behoben).
+- Nach dem Festlegen trägt der festgelegte Tag das Abzeichen „Termin“ statt „Bester Tag“.
+
+### Sichtprüfung (Playwright, 375 × 812, Wegwerfkonten, Hilfstest danach gelöscht)
+Übersicht leer → Abstimmung starten (Kalender passt ohne Scrollen) → abstimmen und speichern → zweite Person:
+Startseiten-Karte „Noch nicht abgestimmt“, abstimmen, Namen aufklappen → Bearbeiten → Festlegen-Dialog → Termin
+steht → Admin: „Tasting anlegen“ vorbefüllt mit Datum und den zwei Zusagen → Übersicht mit abgeschlossener
+Abstimmung. Alle Schritte grün.
+
+### Noch offen für später
+- Ankündigung auf `/neuigkeiten` (AC „Neuigkeiten“) kommt beim Deploy, zusammen mit
+  `tests/PROJ-27-neuigkeiten.spec.ts`.
+
 ## QA Test Results
 _To be added by /qa_
 

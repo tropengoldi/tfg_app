@@ -4,6 +4,7 @@ import {
   allDaysPast,
   berlinTodayISO,
   bestDayIds,
+  failedMailText,
   formatPollDay,
   needsMyVote,
   pollProgress,
@@ -205,5 +206,13 @@ describe('prefillParticipantIds', () => {
     expect(
       prefillParticipantIds({ finalDayId: 'd2', invitees, votes: [vote('d2', 'me', 'no'), vote('d1', 'a', 'yes')] }),
     ).toEqual([])
+  })
+})
+
+describe('failedMailText', () => {
+  it('nennt bis zu drei Namen, sonst „und N weitere“', () => {
+    expect(failedMailText([])).toBe('')
+    expect(failedMailText(['Anna'])).toContain('Anna nicht erreicht')
+    expect(failedMailText(['A', 'B', 'C', 'D', 'E'])).toContain('A, B, C und 2 weitere')
   })
 })

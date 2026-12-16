@@ -49,6 +49,8 @@ export interface DatePollDetail {
   createdAt: string
   createdBy: string
   creatorName: string
+  /** PROJ-26: Test-Abstimmung (nur Testkonten einladbar) */
+  isTest: boolean
   days: PollDay[]
   invitees: PollInvitee[]
   votes: PollVote[]
@@ -67,6 +69,7 @@ interface PollRow {
   created_at: string
   closed_at: string | null
   created_by: string
+  is_test: boolean
 }
 
 /** Tage, Einladungen (mit Namen) und Antworten für mehrere Abstimmungen — 4 Abfragen, kein N+1. */
@@ -160,7 +163,7 @@ async function buildListItems(polls: PollRow[], viewerId: string): Promise<PollL
   })
 }
 
-const POLL_COLUMNS = 'id, title, status, deadline, final_date, created_at, closed_at, created_by' as const
+const POLL_COLUMNS = 'id, title, status, deadline, final_date, created_at, closed_at, created_by, is_test' as const
 
 /** Übersicht `/termine`: offene (neueste zuerst) und abgeschlossene/abgebrochene (zuletzt beendete zuerst). */
 export async function getDatePollOverview(viewerId: string): Promise<DatePollOverview> {
@@ -229,6 +232,7 @@ export async function getDatePoll(
     finalDate: poll.final_date,
     createdAt: poll.created_at,
     createdBy: poll.created_by,
+    isTest: poll.is_test,
     creatorName: profiles.get(poll.created_by)?.name ?? 'Unbekannt',
     days: toDays(days).sort((a, b) => a.day.localeCompare(b.day)),
     invitees: pInv,

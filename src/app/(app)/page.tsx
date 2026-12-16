@@ -1,16 +1,18 @@
 import Link from 'next/link'
-import { CalendarClock, GlassWater, MessageSquareText, Sparkles } from 'lucide-react'
+import { CalendarClock, CalendarDays, GlassWater, MessageSquareText, Sparkles } from 'lucide-react'
 
 import { DashboardView } from '@/components/dashboard/dashboard-view'
+import { OpenPollsCard } from '@/components/polls/open-polls-card'
 import { PageHeader } from '@/components/layout/page-header'
 import { Card, CardContent } from '@/components/ui/card'
 import { requireUser } from '@/lib/auth'
 import { formatEventDate } from '@/lib/dates'
 import { getDashboard } from '@/lib/queries/dashboard'
+import { getOpenDatePollsForViewer } from '@/lib/queries/date-polls'
 
 export default async function StartPage() {
   const { userId, profile } = await requireUser()
-  const state = await getDashboard(userId)
+  const [state, openPolls] = await Promise.all([getDashboard(userId), getOpenDatePollsForViewer(userId)])
 
   return (
     <>
@@ -53,6 +55,17 @@ export default async function StartPage() {
           </CardContent>
         </Card>
       ) : null}
+
+      {/* PROJ-32: offene Terminabstimmungen, nur wenn man eingeladen ist */}
+      <OpenPollsCard polls={openPolls} />
+
+      <Link
+        href="/termine"
+        className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground"
+      >
+        <CalendarDays className="h-4 w-4" aria-hidden />
+        Termine
+      </Link>
 
       {/* Dezente Links: Release Notes (PROJ-27) und Feedback (PROJ-30). */}
       <nav aria-label="Rund um die App" className="mt-6 flex flex-col items-center">
