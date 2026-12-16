@@ -38,6 +38,15 @@ type Recipient = { recipient_email: string; recipient_name: string }
 
 const RELOGIN = 'Bitte melde dich neu an.'
 
+/**
+ * Die generierten Typen kennen keine nullbaren RPC-Argumente. Weglassen (undefined)
+ * geht nicht: Ohne Standardwert findet PostgREST die Funktion dann nicht. Also
+ * ausdrücklich null schicken (= keine Frist).
+ */
+function nullableArg(value: string | null): string {
+  return value as string
+}
+
 function firstIssue(error: { issues: { message: string }[] }): string {
   return error.issues[0]?.message ?? 'Ungültige Eingabe.'
 }
@@ -87,7 +96,7 @@ export async function createDatePollAction(input: unknown): Promise<CreateDatePo
   const supabase = await createClient()
   const { data, error } = await supabase.rpc('create_date_poll', {
     p_title: title,
-    p_deadline: deadline ?? undefined,
+    p_deadline: nullableArg(deadline),
     p_days: days,
     p_invitee_ids: inviteeIds,
   })
@@ -147,7 +156,7 @@ export async function updateDatePollAction(input: unknown): Promise<ActionResult
   const { error } = await supabase.rpc('update_date_poll', {
     p_poll: pollId,
     p_title: title,
-    p_deadline: deadline ?? undefined,
+    p_deadline: nullableArg(deadline),
   })
   if (error) return { error: messageForDbError(error) }
 

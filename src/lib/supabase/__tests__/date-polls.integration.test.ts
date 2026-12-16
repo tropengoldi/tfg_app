@@ -57,6 +57,9 @@ async function makeUser(tag: string, opts: { test?: boolean } = { test: true }):
   return { id: data.user.id, client }
 }
 
+// Keine Frist: null ausdrücklich senden (die Typen kennen keine nullbaren RPC-Argumente).
+const NO_DEADLINE = null as unknown as string
+
 const today = berlinTodayISO()
 function inDays(n: number): string {
   const d = new Date(`${today}T12:00:00Z`)
@@ -80,7 +83,7 @@ async function createPoll(by: Person, invitees: string[], days = [inDays(3), inD
   await service.from('date_poll_mail_log').delete().eq('profile_id', by.id)
   const { data, error } = await by.client.rpc('create_date_poll', {
     p_title: title,
-    p_deadline: undefined,
+    p_deadline: NO_DEADLINE,
     p_days: days,
     p_invitee_ids: invitees,
   })
@@ -152,7 +155,7 @@ describe.skipIf(!RUN)('PROJ-32 Terminabstimmung', () => {
     ])('lehnt ab: %s', async (_label, override, code) => {
       const { error } = await t1.client.rpc('create_date_poll', {
         p_title: 'DP',
-        p_deadline: undefined,
+        p_deadline: NO_DEADLINE,
         p_days: [inDays(3)],
         p_invitee_ids: [t2.id],
         ...override,
@@ -163,14 +166,14 @@ describe.skipIf(!RUN)('PROJ-32 Terminabstimmung', () => {
     it('Testkonto kann kein echtes Mitglied einladen, echtes Mitglied kein Testkonto (TS040)', async () => {
       const a = await t1.client.rpc('create_date_poll', {
         p_title: 'DP',
-        p_deadline: undefined,
+        p_deadline: NO_DEADLINE,
         p_days: [inDays(3)],
         p_invitee_ids: [r1.id],
       })
       expect(a.error?.code).toBe('TS040')
       const b = await r1.client.rpc('create_date_poll', {
         p_title: 'DP',
-        p_deadline: undefined,
+        p_deadline: NO_DEADLINE,
         p_days: [inDays(3)],
         p_invitee_ids: [t2.id],
       })
@@ -183,7 +186,7 @@ describe.skipIf(!RUN)('PROJ-32 Terminabstimmung', () => {
       })
       const { error } = await anon.rpc('create_date_poll', {
         p_title: 'DP',
-        p_deadline: undefined,
+        p_deadline: NO_DEADLINE,
         p_days: [inDays(3)],
         p_invitee_ids: [t2.id],
       })
@@ -330,13 +333,13 @@ describe.skipIf(!RUN)('PROJ-32 Terminabstimmung', () => {
     })
 
     it('nur startende Person oder Admin (TS004)', async () => {
-      const a = await t2.client.rpc('update_date_poll', { p_poll: pollId, p_title: 'Neu', p_deadline: undefined })
+      const a = await t2.client.rpc('update_date_poll', { p_poll: pollId, p_title: 'Neu', p_deadline: NO_DEADLINE })
       expect(a.error?.code).toBe('TS004')
       const b = await t1.client.rpc('update_date_poll', { p_poll: pollId, p_title: 'DP Neu', p_deadline: inDays(1) })
       expect(b.error).toBeNull()
       const c = await admin.client.rpc('update_date_poll', { p_poll: pollId, p_title: 'DP Admin', p_deadline: inDays(1) })
       expect(c.error).toBeNull()
-      const d = await t4.client.rpc('update_date_poll', { p_poll: pollId, p_title: 'X', p_deadline: undefined })
+      const d = await t4.client.rpc('update_date_poll', { p_poll: pollId, p_title: 'X', p_deadline: NO_DEADLINE })
       expect(d.error?.code).toBe('TS030')
     })
 
@@ -504,7 +507,7 @@ describe.skipIf(!RUN)('PROJ-32 Terminabstimmung', () => {
         results.push(
           await t5.client.rpc('create_date_poll', {
             p_title: `DP Limit ${i}`,
-            p_deadline: undefined,
+            p_deadline: NO_DEADLINE,
             p_days: [inDays(3)],
             p_invitee_ids: [t2.id],
           }),

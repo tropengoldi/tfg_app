@@ -172,6 +172,203 @@ export type Database = {
           },
         ]
       }
+      date_poll_days: {
+        Row: {
+          created_at: string
+          day: string
+          id: string
+          poll_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          day: string
+          id?: string
+          poll_id: string
+        }
+        Update: {
+          created_at?: string
+          day?: string
+          id?: string
+          poll_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "date_poll_days_poll_id_fkey"
+            columns: ["poll_id"]
+            isOneToOne: false
+            referencedRelation: "date_polls"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      date_poll_invitees: {
+        Row: {
+          invited_at: string
+          poll_id: string
+          profile_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          invited_at?: string
+          poll_id: string
+          profile_id: string
+        }
+        Update: {
+          invited_at?: string
+          poll_id?: string
+          profile_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "date_poll_invitees_poll_id_fkey"
+            columns: ["poll_id"]
+            isOneToOne: false
+            referencedRelation: "date_polls"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "date_poll_invitees_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "date_poll_invitees_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      date_poll_mail_log: {
+        Row: {
+          created_at: string
+          id: number
+          profile_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: never
+          profile_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          profile_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "date_poll_mail_log_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "date_poll_mail_log_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      date_poll_votes: {
+        Row: {
+          answer: string
+          day_id: string
+          poll_id: string
+          profile_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          answer: string
+          day_id: string
+          poll_id: string
+          profile_id: string
+          updated_at?: string
+        }
+        Update: {
+          answer?: string
+          day_id?: string
+          poll_id?: string
+          profile_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "date_poll_votes_day_id_poll_id_fkey"
+            columns: ["day_id", "poll_id"]
+            isOneToOne: false
+            referencedRelation: "date_poll_days"
+            referencedColumns: ["id", "poll_id"]
+          },
+          {
+            foreignKeyName: "date_poll_votes_poll_id_profile_id_fkey"
+            columns: ["poll_id", "profile_id"]
+            isOneToOne: false
+            referencedRelation: "date_poll_invitees"
+            referencedColumns: ["poll_id", "profile_id"]
+          },
+        ]
+      }
+      date_polls: {
+        Row: {
+          closed_at: string | null
+          created_at: string
+          created_by: string
+          deadline: string | null
+          final_date: string | null
+          id: string
+          is_test: boolean
+          status: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          closed_at?: string | null
+          created_at?: string
+          created_by: string
+          deadline?: string | null
+          final_date?: string | null
+          id?: string
+          is_test?: boolean
+          status?: string
+          title: string
+        }
+        Update: {
+          closed_at?: string | null
+          created_at?: string
+          created_by?: string
+          deadline?: string | null
+          final_date?: string | null
+          id?: string
+          is_test?: boolean
+          status?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "date_polls_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "date_polls_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       event_participants: {
         Row: {
           created_at: string
@@ -1239,6 +1436,10 @@ export type Database = {
       }
     }
     Functions: {
+      add_date_poll_days: {
+        Args: { p_days: string[]; p_poll: string }
+        Returns: undefined
+      }
       add_whisky: {
         Args: {
           p_abv?: number
@@ -1296,12 +1497,35 @@ export type Database = {
       can_edit_whisky_photo: { Args: { p_whisky: string }; Returns: boolean }
       can_rate_whisky: { Args: { p_whisky: string }; Returns: boolean }
       can_run_host_control: { Args: { p_event: string }; Returns: boolean }
+      can_view_date_poll: { Args: { p_poll: string }; Returns: boolean }
       can_view_whisky_details: { Args: { p_whisky: string }; Returns: boolean }
+      cancel_date_poll: {
+        Args: { p_poll: string }
+        Returns: {
+          recipient_email: string
+          recipient_id: string
+          recipient_name: string
+        }[]
+      }
       clear_steward_score: { Args: { p_event: string }; Returns: undefined }
       close_event: { Args: { p_event: string }; Returns: undefined }
       close_round: {
         Args: { p_event: string; p_expected_position: number }
         Returns: undefined
+      }
+      create_date_poll: {
+        Args: {
+          p_days: string[]
+          p_deadline: string
+          p_invitee_ids: string[]
+          p_title: string
+        }
+        Returns: {
+          poll_id: string
+          recipient_email: string
+          recipient_id: string
+          recipient_name: string
+        }[]
       }
       create_event: {
         Args: {
@@ -1316,7 +1540,33 @@ export type Database = {
         }
         Returns: string
       }
+      date_poll_lock_managed: {
+        Args: { p_poll: string; p_require_open: boolean }
+        Returns: {
+          closed_at: string | null
+          created_at: string
+          created_by: string
+          deadline: string | null
+          final_date: string | null
+          id: string
+          is_test: boolean
+          status: string
+          title: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "date_polls"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      date_poll_register_mail: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      date_poll_today: { Args: Record<PropertyKey, never>; Returns: string }
       deactivate_member: { Args: { p_target: string }; Returns: undefined }
+      delete_date_poll: { Args: { p_poll: string }; Returns: undefined }
       delete_event: { Args: { p_event: string }; Returns: undefined }
       event_has_helper: { Args: { p_event: string }; Returns: boolean }
       event_status_of: {
@@ -1324,6 +1574,22 @@ export type Database = {
         Returns: Database["public"]["Enums"]["event_status"]
       }
       event_visible: { Args: { p_event: string }; Returns: boolean }
+      finalize_date_poll: {
+        Args: { p_day_id: string; p_poll: string }
+        Returns: {
+          recipient_email: string
+          recipient_id: string
+          recipient_name: string
+        }[]
+      }
+      invite_date_poll_members: {
+        Args: { p_poll: string; p_profile_ids: string[] }
+        Returns: {
+          recipient_email: string
+          recipient_id: string
+          recipient_name: string
+        }[]
+      }
       is_active_member: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_event_closed: { Args: { p_event: string }; Returns: boolean }
@@ -1355,6 +1621,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      remove_date_poll_day: {
+        Args: { p_day_id: string; p_poll: string }
+        Returns: undefined
+      }
       remove_whisky: { Args: { p_whisky: string }; Returns: undefined }
       resolve_message_recipients: {
         Args: { p_event_id?: string; p_recipient_ids: string[] }
@@ -1363,6 +1633,10 @@ export type Database = {
           recipient_id: string
           recipient_name: string
         }[]
+      }
+      save_date_poll_votes: {
+        Args: { p_answers: string[]; p_day_ids: string[]; p_poll: string }
+        Returns: undefined
       }
       set_event_participants: {
         Args: { p_event: string; p_profile_ids: string[] }
@@ -1428,6 +1702,14 @@ export type Database = {
           group_no: number
           whisky_position: number
         }[]
+      }
+      uninvite_date_poll_member: {
+        Args: { p_poll: string; p_profile_id: string }
+        Returns: undefined
+      }
+      update_date_poll: {
+        Args: { p_deadline: string; p_poll: string; p_title: string }
+        Returns: undefined
       }
       update_event: {
         Args: {

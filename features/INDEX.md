@@ -46,7 +46,7 @@
 | PROJ-29 | Steward-Bewertung durch Teilnehmer | Deployed | [PROJ-29-steward-bewertung.md](PROJ-29-steward-bewertung.md) | 2026-11-23 |
 | PROJ-30 | Feedback-Formular (Fehler & Wünsche) | Deployed | [PROJ-30-feedback-formular.md](PROJ-30-feedback-formular.md) | 2026-11-24 |
 | PROJ-31 | Self-Hosting auf Contabo (Produktion + Staging) | Deployed | [PROJ-31-self-hosting-contabo.md](PROJ-31-self-hosting-contabo.md) | 2026-12-04 |
-| PROJ-32 | Terminabstimmung (Doodle-artig) | Architected | [PROJ-32-terminabstimmung.md](PROJ-32-terminabstimmung.md) | 2026-12-16 |
+| PROJ-32 | Terminabstimmung (Doodle-artig) | In Progress | [PROJ-32-terminabstimmung.md](PROJ-32-terminabstimmung.md) | 2026-12-16 |
 
 <!-- Add features above this line -->
 

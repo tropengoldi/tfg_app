@@ -1,6 +1,6 @@
 # PROJ-32: Terminabstimmung (Doodle-artig)
 
-## Status: Architected
+## Status: In Progress
 **Created:** 2026-12-16
 **Last Updated:** 2026-12-16
 
@@ -407,6 +407,54 @@ steht fest, abgebrochen) kommen als neue Vorlage neben die bestehenden unter `sr
 
 Keine neuen Pakete. Genutzt werden `react-day-picker` (Kalender, schon da), `date-fns` (Datumsformat, schon da),
 Nodemailer (Mail, schon da) und Zod (Validierung, schon da).
+
+## Backend-Implementierung
+
+**Stand 2026-12-16:** Migration auf Staging eingespielt, Typen erzeugt, `tsc` und Lint sauber, alle Tests grün.
+
+### Migration `supabase/migrations/20261216120000_date_polls.sql`
+- **Tabellen:** `date_polls` (inkl. `is_test` vom startenden Konto), `date_poll_days`, `date_poll_invitees`,
+  `date_poll_votes` und `date_poll_mail_log` (reiner Zähler). RLS an, alle Direktrechte entzogen, nur `select` für
+  `authenticated`. Lese-Policies über `can_view_date_poll()` (aktiv UND eingeladen oder Admin); der Mail-Zähler hat
+  keine Policy.
+- **Konsistenz in der DB:** Status ↔ `final_date`/`closed_at` per Check-Constraint. Antworten hängen per
+  zusammengesetztem Fremdschlüssel an Tag UND Einladung: Tag entfernen oder ausladen löscht die Antworten
+  automatisch. Alle Fremdschlüssel `on delete cascade`, `scripts/delete-user.mjs` braucht keine Änderung.
+- **Funktionen (SECURITY DEFINER, `search_path = ''`):** `create_date_poll`, `save_date_poll_votes`,
+  `update_date_poll`, `add_date_poll_days`, `remove_date_poll_day`, `invite_date_poll_members`,
+  `uninvite_date_poll_member`, `finalize_date_poll`, `cancel_date_poll`, `delete_date_poll`; Helfer
+  `date_poll_today()` (Europe/Berlin), `can_view_date_poll()`; intern (nicht aufrufbar) `date_poll_lock_managed()`
+  (Zeilensperre + Rechte + „offen“) und `date_poll_register_mail()`.
+- **Nebenläufigkeit:** Verwaltende Aktionen sperren die Abstimmung (`FOR UPDATE`), Abstimmen nimmt `FOR SHARE`.
+  Gleichzeitiges Festlegen/Abbrechen: Die zweite Aktion bekommt TS031.
+- **Fehlercodes:** TS030–TS043 (auch in `src/lib/errors.ts`).
+
+### App-Code
+- `src/lib/date-polls.ts`: bester Tag, Summen, Fortschritt, „Neu – noch offen“, vergangene Tage, Vorbefüllung,
+  `berlinTodayISO()`, Datumsformate
+- `src/lib/schemas/date-polls.ts`: Zod-Schemas (Titel ohne Steuerzeichen, 1–15 Tage, nicht vergangen)
+- `src/lib/date-poll-mail.ts` + `src/lib/email/send-date-poll.ts`: Mail-Texte (Einladung, Termin steht, Abgesagt),
+  Einzelversand, Rückgabe der nicht erreichten Empfänger
+- `src/lib/actions/date-polls.ts`: zehn Server Actions; Mail-Actions liefern `failedRecipients` (Namen)
+- `src/lib/queries/date-polls.ts`: Übersicht, Startseiten-Karte, Detail, Auswahl einladbarer Mitglieder,
+  Vorbefüllung für „Tasting anlegen“
+
+### Tests
+- Unit: `src/lib/date-polls.test.ts`, `src/lib/date-poll-mail.test.ts`, `src/lib/schemas/date-polls.test.ts`
+  (gesamte Suite 304/304 grün)
+- Integration gegen Staging: `src/lib/supabase/__tests__/date-polls.integration.test.ts`, **30/30 grün**
+  (Starten inkl. aller Ablehnungen, Sichtbarkeit, kein Direktschreiben, Abstimmen, Bearbeiten, Ein-/Ausladen,
+  Festlegen/Abbrechen/Löschen, gleichzeitiges Festlegen + Abbrechen, Deaktivierte, Testkonten, Mail-Limit)
+
+### Abweichungen und Ergänzungen zur Spec
+- **Mail-Limit (neu):** Starten und Einladen zusammen höchstens 10 pro Person und Stunde (TS039). Das verlangen die
+  Sicherheitsregeln für alles, was Mails verschickt.
+- **Keine Mail an die handelnde Person:** Beim Festlegen und Abbrechen bekommt die Person, die die Aktion ausführt,
+  keine eigene Mail.
+- **Test-Abstimmungen:** Beim Festlegen bekommt der Admin keine Mail. Testkonten laden nur Testkonten ein, echte
+  Mitglieder nur echte (TS040, gilt auch für den Admin).
+- **Frist-Parameter:** Die RPCs erwarten `null` für „keine Frist“ ausdrücklich (kein Standardwert). Die Action
+  schickt `null`, nicht `undefined`.
 
 ## QA Test Results
 _To be added by /qa_
