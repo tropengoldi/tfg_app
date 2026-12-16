@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 /**
  * Release Notes zu PROJ-18 … PROJ-26 (PROJ-27), ergänzt um PROJ-28 (Whisky-Fotos) und
- * PROJ-29 (Steward-Bewertung). Öffentlich ohne Anmeldung
+ * PROJ-29 (Steward-Bewertung), PROJ-31 (Umzug) und PROJ-32 (Terminabstimmung). Öffentlich ohne Anmeldung
  * (`PUBLIC_PATHS` in `src/proxy.ts`), reiner Inhalt. Hintergrund = der dezente
  * Marken-Hintergrund aus PROJ-13; der Text liegt auf einer ruhigen Karte.
  */
@@ -33,10 +33,11 @@ export default function NeuigkeitenPage() {
               <h1 className="font-display text-3xl leading-tight sm:text-4xl">
                 Was gibt&apos;s Neues im Glas?
               </h1>
-              <p className="text-sm text-muted-foreground">Stand 7. Dezember 2026</p>
+              <p className="text-sm text-muted-foreground">Stand 16. Dezember 2026</p>
               <p className="leading-relaxed">
-                Ganz frisch im Glas: <b>Whizzky ist umgezogen</b> – neue Adresse, eigenes Fass.
-                Davor kamen ein <b>Kummerkasten für Fehler und Wünsche</b>,{' '}
+                Ganz frisch im Glas: <b>Terminabstimmungen</b> – Schluss mit dem
+                WhatsApp-Pingpong. Kurz davor ist <b>Whizzky umgezogen</b>, ins eigene Fass. Im
+                November kamen ein <b>Kummerkasten für Fehler und Wünsche</b>,{' '}
                 <b>Noten für den Whisky-Steward</b> und <b>Whisky-Fotos</b>.
                 Darunter weiterhin alles aus dem Oktober –
                 neun Neuerungen, von halben Punkten bis zum Sieger-Tipp. Hier der Überblick in einem
@@ -47,6 +48,26 @@ export default function NeuigkeitenPage() {
                 aktualisiert sich von selbst, beim nächsten Öffnen ist alles da.
               </p>
             </header>
+
+            <Section title="Neu im Dezember: Wann können wir?">
+              <p>
+                „Freitag?“ – „Kann nicht.“ – „Samstag?“ – „Nur nach acht.“ Dieses Pingpong hat ein
+                Ende: Unter <b>„Termine“</b> auf der Startseite kann jetzt jeder eine{' '}
+                <b>Terminabstimmung</b> starten. Titel, ein paar Tage im Kalender antippen, Runde
+                einladen – fertig. Alle bekommen eine Mail mit dem Link.
+              </p>
+              <p>
+                Pro Tag antwortet ihr mit <b>Ja</b>, <b>Wenn nötig</b> oder <b>Nein</b>. Ihr seht,
+                wer wann kann, und der Tag mit den meisten Zusagen bekommt einen Stern. Wer noch
+                nicht abgestimmt hat, wird auf der Startseite freundlich daran erinnert – hartnäckiger
+                als ein Torfrauch im Pullover.
+              </p>
+              <p>
+                Steht der Favorit fest, legt die Person, die gestartet hat, den <b>Termin</b> fest,
+                und alle bekommen Bescheid. Der Admin macht daraus mit einem Fingertipp das Tasting:
+                Datum und Zusagen sind schon eingetragen. Ausschenken müsst ihr noch selbst.
+              </p>
+            </Section>
 
             <Section title="Neu im Dezember: Whizzky zieht ins eigene Fass">
               <p>

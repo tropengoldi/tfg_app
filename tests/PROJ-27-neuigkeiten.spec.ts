@@ -7,6 +7,7 @@ import { expect, test } from '@playwright/test'
 import { createDisposableUser, deleteUser, hasServiceClient, login } from './helpers/auth'
 
 const SECTIONS = [
+  'Neu im Dezember: Wann können wir?',
   'Neu im Dezember: Whizzky zieht ins eigene Fass',
   'Neu im November: Fehler gefunden? Idee im Glas?',
   'Neu im November: Eine Note für den Steward',
@@ -25,7 +26,7 @@ test('ohne Anmeldung: Seite lädt mit allen Abschnitten, keine Umleitung', async
   await page.goto('/neuigkeiten', { waitUntil: 'networkidle' })
   expect(new URL(page.url()).pathname).toBe('/neuigkeiten')
   await expect(page.getByRole('heading', { level: 1, name: /Was gibt.s Neues im Glas/ })).toBeVisible()
-  await expect(page.getByText('Stand 7. Dezember 2026')).toBeVisible()
+  await expect(page.getByText('Stand 16. Dezember 2026')).toBeVisible()
   for (const s of SECTIONS) {
     await expect(page.getByRole('heading', { level: 2, name: s })).toBeVisible()
   }
