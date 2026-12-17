@@ -619,6 +619,89 @@ export type Database = {
         }
         Relationships: []
       }
+      push_subscriptions: {
+        Row: {
+          auth: string
+          created_at: string
+          device_label: string | null
+          endpoint: string
+          id: string
+          last_used_at: string | null
+          p256dh: string
+          profile_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          auth: string
+          created_at?: string
+          device_label?: string | null
+          endpoint: string
+          id?: string
+          last_used_at?: string | null
+          p256dh: string
+          profile_id: string
+        }
+        Update: {
+          auth?: string
+          created_at?: string
+          device_label?: string | null
+          endpoint?: string
+          id?: string
+          last_used_at?: string | null
+          p256dh?: string
+          profile_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_subscriptions_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "push_subscriptions_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      push_test_log: {
+        Row: {
+          created_at: string
+          id: number
+          profile_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: never
+          profile_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          profile_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "push_test_log_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "push_test_log_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "profiles_public"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       ratings: {
         Row: {
           created_at: string
@@ -1568,6 +1651,10 @@ export type Database = {
       deactivate_member: { Args: { p_target: string }; Returns: undefined }
       delete_date_poll: { Args: { p_poll: string }; Returns: undefined }
       delete_event: { Args: { p_event: string }; Returns: undefined }
+      delete_push_subscription: {
+        Args: { p_endpoint: string }
+        Returns: undefined
+      }
       event_has_helper: { Args: { p_event: string }; Returns: boolean }
       event_status_of: {
         Args: { p_event: string }
@@ -1596,6 +1683,7 @@ export type Database = {
       is_event_helper: { Args: { p_event: string }; Returns: boolean }
       is_event_host: { Args: { p_event: string }; Returns: boolean }
       is_event_participant: { Args: { p_event: string }; Returns: boolean }
+      is_message_recipient: { Args: { p_message: string }; Returns: boolean }
       is_own_message: { Args: { p_message: string }; Returns: boolean }
       is_test_event: { Args: { p_event: string }; Returns: boolean }
       is_test_profile: { Args: { p_profile: string }; Returns: boolean }
@@ -1621,6 +1709,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      register_push_test: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       remove_date_poll_day: {
         Args: { p_day_id: string; p_poll: string }
         Returns: undefined
@@ -1636,6 +1728,15 @@ export type Database = {
       }
       save_date_poll_votes: {
         Args: { p_answers: string[]; p_day_ids: string[]; p_poll: string }
+        Returns: undefined
+      }
+      save_push_subscription: {
+        Args: {
+          p_auth: string
+          p_device_label?: string
+          p_endpoint: string
+          p_p256dh: string
+        }
         Returns: undefined
       }
       set_event_participants: {

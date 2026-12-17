@@ -7,8 +7,9 @@
  *     selbst werden still herausgefiltert.
  *   - record_sent_message speichert nur für tatsächlich gültige Empfänger;
  *     ohne gültigen Empfänger wird nichts gespeichert.
- *   - RLS: nur der Absender sieht seine eigenen Nachrichten/Empfängerlisten;
- *     Direkt-Inserts ohne die RPCs sind verboten.
+ *   - RLS: der Absender sieht seine Nachrichten und Empfängerlisten; seit
+ *     PROJ-17 sehen auch die Empfänger die Nachricht (Leseseite), aber nie die
+ *     Empfängerliste. Direkt-Inserts ohne die RPCs sind verboten.
  *
  * Ausführen:  npm run test:rls
  */
@@ -202,7 +203,7 @@ describe.skipIf(!RUN)('record_sent_message', () => {
     expect(error?.code).toBe('TS020')
   })
 
-  it('speichert Nachricht + Empfängerliste, nur der Absender sieht sie', async () => {
+  it('speichert Nachricht + Empfängerliste; Empfänger sieht nur die Nachricht', async () => {
     const { data: msgId, error } = await sender.client.rpc('record_sent_message', {
       p_body: 'Bringt noch ein Glas mit!',
       p_recipient_ids: [member.id],
@@ -222,9 +223,10 @@ describe.skipIf(!RUN)('record_sent_message', () => {
     expect(ownRecipients.data).toHaveLength(1)
     expect(ownRecipients.data![0].profile_id).toBe(member.id)
 
-    // Ein anderes Mitglied (auch der Empfänger selbst) sieht die Nachricht nicht.
+    // PROJ-17: Der Empfänger liest die Nachricht (Leseseite), aber nicht die Empfängerliste.
+    // Außenstehende und Admin: siehe push.integration.test.ts.
     const asMember = await member.client.from('messages').select('id').eq('id', msgId as string)
-    expect(asMember.data ?? []).toHaveLength(0)
+    expect(asMember.data ?? []).toHaveLength(1)
     const asMemberRecipients = await member.client
       .from('message_recipients')
       .select('profile_id')

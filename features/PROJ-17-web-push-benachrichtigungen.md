@@ -434,6 +434,14 @@ Die Anleitung kommt im Backend-Schritt in `.env.local.example` und ins Runbook.
   - Trigger bei Deaktivierung, Kaskade, TS044
   - Leseregel Nachrichten: Empfänger ja, Liste nein, Außenstehende, Admin und Deaktivierte nein, kein Ändern
 
+**Auf Staging eingespielt (2026-12-17)**
+- Migration vom Nutzer per `npm run db:push` eingespielt; Typen per `npm run db:types` neu erzeugt.
+- VAPID-Schlüsselpaar für lokal und Staging gesetzt (`.env.local`, `/opt/whizzky/staging/app.env`); der
+  Staging-Container wurde per `deploy.sh` neu erzeugt.
+- `npx tsc --noEmit` sauber, Lint sauber, Unit 330/330.
+- Integration: `push` 18/18. Regression `messages`, `date-polls` und `test-accounts` zusammen 64/64. Ein
+  PROJ-16-Test prüfte noch „Empfänger sieht die Nachricht nicht“ und wurde an die neue Leseregel angepasst.
+
 **Abweichungen vom Tech Design**
 - Die Gerätebezeichnung ermittelt der Server aus dem User-Agent, statt sie vom Browser zu übernehmen (verlässlicher,
   keine freie Eingabe).
