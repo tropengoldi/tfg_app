@@ -52,19 +52,27 @@ function targetUrl(raw) {
 
 /*
  * Antippen: iOS setzt WindowClient.navigate() bei einer aus dem Hintergrund
- * geholten Homescreen-App nicht zuverlässig um. Deshalb schickt der Service
- * Worker dem Fenster das Ziel als Nachricht, und die App wechselt selbst die
- * Seite (src/components/push/push-navigation-listener.tsx). Lädt iOS die
- * Seite beim Aufwecken neu und die Nachricht geht verloren, fragt die App beim
- * Sichtbarwerden nach: Das Ziel bleibt dafür 60 Sekunden gemerkt.
+ * geholten Homescreen-App nicht um, meldet die offene App teils gar nicht als
+ * Fenster und beendet den Service Worker sofort danach. Deshalb legt der
+ * Service Worker das Ziel zuerst dauerhaft im Cache Storage ab. Die App liest
+ * es beim Laden und beim Sichtbarwerden selbst aus und wechselt die Seite
+ * (src/components/push/push-navigation-listener.tsx). Zusätzlich bekommt ein
+ * offenes Fenster das Ziel als Nachricht; ist keins offen, öffnet ein neues.
+ * Namen müssen zu PUSH_TARGET_CACHE / PUSH_TARGET_KEY in push-client.ts passen.
  */
-const PENDING_MS = 60_000
-let pending = null // { url, at }
+const PUSH_TARGET_CACHE = 'whizzky-push'
+const PUSH_TARGET_KEY = '/__push-target'
 
-function takePending() {
-  const p = pending
-  pending = null
-  return p && Date.now() - p.at < PENDING_MS ? p.url : null
+async function rememberTarget(url) {
+  try {
+    const cache = await caches.open(PUSH_TARGET_CACHE)
+    await cache.put(
+      PUSH_TARGET_KEY,
+      new Response(JSON.stringify({ url, at: Date.now() }), { headers: { 'Content-Type': 'application/json' } }),
+    )
+  } catch {
+    // Speicher nicht verfügbar: dann nur über Nachricht bzw. neues Fenster
+  }
 }
 
 self.addEventListener('notificationclick', (event) => {
@@ -73,30 +81,19 @@ self.addEventListener('notificationclick', (event) => {
 
   event.waitUntil(
     (async () => {
+      await rememberTarget(url)
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
       const client = windows.find((c) => new URL(c.url).origin === self.location.origin)
       if (!client) {
-        pending = null
         await self.clients.openWindow(url)
         return
       }
-      pending = { url, at: Date.now() }
       try {
         await client.focus()
       } catch {
-        // Fokus nicht erlaubt: die Nachricht kommt trotzdem an
+        // Fokus nicht erlaubt: Nachricht bzw. gemerktes Ziel greifen trotzdem
       }
       client.postMessage({ type: 'whizzky:navigate', url })
     })(),
   )
-})
-
-self.addEventListener('message', (event) => {
-  const data = event.data || {}
-  if (data.type === 'whizzky:navigated') {
-    pending = null
-  } else if (data.type === 'whizzky:pending?' && event.source) {
-    const url = takePending()
-    if (url) event.source.postMessage({ type: 'whizzky:navigate', url })
-  }
 })

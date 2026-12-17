@@ -105,5 +105,23 @@ export function pushTargetPath(url: unknown, origin: string): string | null {
   }
 }
 
+/** Ablage des Push-Ziels im Cache Storage (muss zu public/sw.js passen). */
+export const PUSH_TARGET_CACHE = 'whizzky-push'
+export const PUSH_TARGET_KEY = '/__push-target'
+/** Ältere gemerkte Ziele werden verworfen (z. B. Push angetippt, App aber nie sichtbar geworden). */
+export const PUSH_TARGET_MAX_AGE_MS = 2 * 60 * 1000
+
+/** Liest und löscht das vom Service Worker gemerkte Ziel; null, wenn keins oder zu alt. */
+export async function takeRememberedPushTarget(now = Date.now()): Promise<string | null> {
+  if (typeof caches === 'undefined') return null
+  const cache = await caches.open(PUSH_TARGET_CACHE)
+  const res = await cache.match(PUSH_TARGET_KEY)
+  if (!res) return null
+  await cache.delete(PUSH_TARGET_KEY)
+  const data = (await res.json().catch(() => null)) as { url?: unknown; at?: unknown } | null
+  if (!data || typeof data.at !== 'number' || now - data.at > PUSH_TARGET_MAX_AGE_MS) return null
+  return typeof data.url === 'string' ? data.url : null
+}
+
 /** Ausblende-Merker für den Startseiten-Hinweis (pro Gerät). */
 export const PUSH_HINT_DISMISSED_KEY = 'whizzky.pushHintDismissed'

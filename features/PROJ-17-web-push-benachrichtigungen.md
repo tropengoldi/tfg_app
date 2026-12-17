@@ -509,6 +509,16 @@ Die Anleitung kommt im Backend-Schritt in `.env.local.example` und ins Runbook.
   - Die Komponente stößt außerdem ein Update des Service Workers an, damit Geräte die neue Fassung schnell bekommen.
 - Geprüft in Chromium mit nachgestellter Nachricht: Die Seite wechselt, fremde Ziele werden ignoriert. Die
   Bestätigung auf dem iPhone steht noch aus.
+- **Zweiter Anlauf (gleicher Tag), nachdem der Nutzer gemeldet hat, dass es weiter hakt:**
+  - Annahme: iOS beendet den Service Worker sofort nach dem Antippen (das im Speicher gemerkte Ziel ist weg) bzw.
+    meldet die offene App nicht als Fenster.
+  - Neu: Der Service Worker legt das Ziel vor allem anderen im Cache Storage ab (`whizzky-push` /
+    `/__push-target`, mit Zeitstempel). Die App liest und löscht es beim Laden, bei `visibilitychange`, `pageshow`
+    und `focus` selbst (`takeRememberedPushTarget`), Ziele älter als 2 Minuten verwirft sie.
+  - Die Nachricht an ein offenes Fenster bleibt als zusätzlicher Weg; die Frage-Antwort-Runde mit dem Service
+    Worker entfällt.
+  - Geprüft in Chromium: Ziel bei Fokus, verworfenes altes Ziel, Nachricht mit fremdem Ziel ignoriert, Ziel nach
+    Neuladen.
 
 **Sichtprüfung (375 px, Chromium, Wegwerfkonten gegen Staging, simulierter Push-Zugang)**
 - Geprüft und sauber:
