@@ -158,3 +158,46 @@ export async function getSentMessages(userId: string): Promise<SentMessageRow[]>
       : null,
   }))
 }
+
+export interface ReadableMessage {
+  id: string
+  body: string
+  createdAt: string
+  senderName: string
+  isOwn: boolean
+  tasting: { eventDate: string; location: string } | null
+}
+
+/**
+ * Eine einzelne Nachricht für die Leseseite (PROJ-17), Ziel des Pushs.
+ * Sichtbar nur für Absender und (aktive) Empfänger — das erzwingt die RLS
+ * (`messages_select_own` / `messages_select_recipient`). Für alle anderen,
+ * auch den Admin, kommt `null` zurück → „nicht gefunden“.
+ */
+export async function getReadableMessage(messageId: string, userId: string): Promise<ReadableMessage | null> {
+  const supabase = await createClient()
+
+  const { data: m, error } = await supabase
+    .from('messages')
+    .select('id, body, created_at, sender_id, event_id')
+    .eq('id', messageId)
+    .maybeSingle()
+  if (error) throw error
+  if (!m) return null
+
+  const [{ data: sender }, { data: event }] = await Promise.all([
+    supabase.from('profiles').select('display_name').eq('id', m.sender_id).maybeSingle(),
+    m.event_id
+      ? supabase.from('tasting_events').select('event_date, location').eq('id', m.event_id).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ])
+
+  return {
+    id: m.id,
+    body: m.body,
+    createdAt: m.created_at,
+    senderName: sender?.display_name ?? 'Ein Mitglied',
+    isOwn: m.sender_id === userId,
+    tasting: event ? { eventDate: event.event_date, location: event.location } : null,
+  }
+}

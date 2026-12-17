@@ -3,11 +3,13 @@ import { CalendarClock, CalendarDays, GlassWater, MessageSquareText, Sparkles } 
 
 import { DashboardView } from '@/components/dashboard/dashboard-view'
 import { OpenPollsCard } from '@/components/polls/open-polls-card'
+import { PushHintCard } from '@/components/push/push-hint-card'
 import { PageHeader } from '@/components/layout/page-header'
 import { Card, CardContent } from '@/components/ui/card'
 import { requireUser } from '@/lib/auth'
 import { formatEventDate } from '@/lib/dates'
 import { getDashboard } from '@/lib/queries/dashboard'
+import { vapidPublicKey } from '@/lib/push/config'
 import { getOpenDatePollsForViewer } from '@/lib/queries/date-polls'
 
 export default async function StartPage() {
@@ -58,6 +60,9 @@ export default async function StartPage() {
 
       {/* PROJ-32: offene Terminabstimmungen, nur wenn man eingeladen ist */}
       <OpenPollsCard polls={openPolls} />
+
+      {/* PROJ-17: Hinweis auf Push, solange er auf diesem Gerät nicht eingeschaltet ist */}
+      <PushHintCard available={vapidPublicKey() !== null} />
 
       <Link
         href="/termine"

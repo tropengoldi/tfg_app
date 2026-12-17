@@ -50,7 +50,9 @@ export const config = {
      *  - _next/static, _next/image
      *  - favicon.ico
      *  - Bilddateien
+     *  - sw.js: Service Worker für Push (PROJ-17). Browser laden ihn nicht über
+     *    eine Umleitung; er enthält keine Daten, nur Anzeige-Logik.
      */
-    '/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)',
   ],
 }

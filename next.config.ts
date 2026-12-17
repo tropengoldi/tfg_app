@@ -20,7 +20,17 @@ const nextConfig: NextConfig = {
   // weil "next start" mit standalone nicht richtig läuft.
   ...(process.env.BUILD_STANDALONE === '1' ? { output: 'standalone' as const } : {}),
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }]
+    return [
+      { source: '/:path*', headers: securityHeaders },
+      // PROJ-17: Service Worker nie zwischenspeichern, damit Updates sofort ankommen.
+      {
+        source: '/sw.js',
+        headers: [
+          { key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' },
+          { key: 'Content-Type', value: 'application/javascript; charset=utf-8' },
+        ],
+      },
+    ]
   },
 }
 

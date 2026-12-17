@@ -5,11 +5,13 @@ import { Library, Mail, Users } from 'lucide-react'
 import { BalanceCard } from '@/components/profile/balance-card'
 import { ProfileForm } from '@/components/profile/profile-form'
 import { VisibilitySettings } from '@/components/profile/visibility-settings'
+import { NotificationSettings } from '@/components/push/notification-settings'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { requireUser } from '@/lib/auth'
 import type { PersonalBalance } from '@/lib/personal-balance'
+import { vapidPublicKey } from '@/lib/push/config'
 import { getOwnStammdaten, getPersonalBalance } from '@/lib/queries/profile'
 
 export const metadata: Metadata = { title: 'Profil' }
@@ -65,6 +67,9 @@ export default async function ProfilPage() {
         </Card>
 
         <BalanceCard balance={balance} />
+
+        {/* PROJ-17: Push pro Gerät; der öffentliche Schlüssel kommt zur Laufzeit vom Server. */}
+        <NotificationSettings publicKey={vapidPublicKey()} />
 
         <VisibilitySettings
           defaultValues={{

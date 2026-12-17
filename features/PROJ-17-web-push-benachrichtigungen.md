@@ -447,6 +447,62 @@ Die Anleitung kommt im Backend-Schritt in `.env.local.example` und ins Runbook.
   keine freie Eingabe).
 - `/sw.js` samt Ausnahme in `src/proxy.ts` und Cache-Header kommen im Frontend-Schritt.
 
+## Frontend-Implementierung
+
+**Neue Dateien**
+- `public/sw.js`: minimaler Service Worker.
+  - `push` zeigt Titel, Text und Icon; das Kennzeichen (`tag`) ersetzt ältere Pushes derselben Abstimmung.
+  - `notificationclick` holt ein offenes Whizzky-Fenster nach vorn und navigiert es zum Ziel, sonst öffnet es ein
+    neues. Es öffnet nur Pfade der eigenen App.
+  - Kein fetch-Handler, kein Caching.
+- `src/lib/push-client.ts`:
+  - Geräte-Erkennung `detectPushEnvironment`: `supported`, `ios-browser` (iPhone/iPad nicht vom Homescreen, auch
+    das iPad, das sich als Mac ausgibt) oder `unsupported`
+  - `base64UrlToBytes`, `currentSubscription`
+  - `subscribeDevice`: meldet den Service Worker an; passt der Schlüssel einer vorhandenen Zustelladresse nicht mehr,
+    wird sie ersetzt
+  - Merker für den Startseiten-Hinweis
+  - Unit-Test `push-client.test.ts` (6 Tests)
+- `src/components/push/notification-settings.tsx`: Profil-Bereich „Benachrichtigungen“ (Anker
+  `#benachrichtigungen`).
+  - Zustände: prüfen, nicht verfügbar (auch ohne VAPID-Schlüssel), iPhone-Anleitung, blockiert, Schalter aus/an.
+  - Testknopf nur bei „an“.
+  - Die Erlaubnis wird direkt beim Tippen angefragt (iOS verlangt eine Nutzeraktion).
+  - Alle Aktionen mit try/catch; bei Fehlern wird der tatsächliche Stand neu ermittelt.
+- `src/components/push/push-hint-card.tsx`: Hinweis-Karte auf der Startseite mit Link zu
+  `/profil#benachrichtigungen`.
+  - Ausblenden merkt sich das Gerät (`localStorage`).
+  - Unsichtbar ohne Schlüssel, bei fehlender Push-Fähigkeit, bei blockierter Erlaubnis und wenn Push schon an ist.
+- Leseseite:
+  - `src/app/(app)/nachrichten/[messageId]/page.tsx` + `not-found.tsx`
+  - Absender, Datum, Tasting-Bezug, Text, Hinweis „Antworten per Mail an …“
+  - Bei eigenen Nachrichten Titel „Deine Nachricht“, ohne Antwort-Hinweis
+- `src/components/messages/message-body.tsx`: Text mit Links über `splitMessageLinks`. Whizzky-Links als Next-`Link`
+  (in der App), fremde mit `target="_blank" rel="noopener noreferrer"`, nie HTML.
+- `src/lib/queries/messages.ts` `getReadableMessage`: RLS entscheidet über die Sichtbarkeit, sonst `null` und damit
+  „nicht gefunden“.
+
+**Geänderte Dateien**
+- `src/app/(app)/profil/page.tsx`: Bereich nach der Bilanz, Schlüssel per `vapidPublicKey()` zur Laufzeit.
+- `src/app/(app)/page.tsx`: Hinweis-Karte unter den offenen Terminabstimmungen.
+- `src/proxy.ts`: `sw.js` von der Anmelde-Wache ausgenommen.
+- `next.config.ts`: `/sw.js` mit `Cache-Control: no-cache, no-store, must-revalidate`.
+
+**Abweichungen vom Tech Design**
+- Keine.
+- Der Service Worker wird erst beim Einschalten angemeldet, nicht bei jedem Seitenaufruf. Wer Push nie einschaltet,
+  bekommt also keinen.
+
+**Sichtprüfung (375 px, Chromium, Wegwerfkonten gegen Staging, simulierter Push-Zugang)**
+- Geprüft und sauber:
+  - Startseite mit Hinweis
+  - Schalter aus und an, Testknopf mit Toast „Testbenachrichtigung ist unterwegs.“
+  - Zustand „blockiert“ (echter Headless-Zustand)
+  - iPhone-Anleitung (iPhone-UA)
+  - Leseseite mit internem und externem Link, Satzzeichen hinter dem Link bleiben Text
+- Beobachtung: Der Testknopf braucht lokal rund 3,4 s, wegen der Wege vom lokalen Rechner zur Staging-Datenbank.
+- Typprüfung und Lint sauber, Unit-Tests grün.
+
 ## QA Test Results
 _To be added by /qa_
 
