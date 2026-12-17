@@ -89,5 +89,21 @@ export async function subscribeDevice(publicKey: string): Promise<PushSubscripti
   return registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
 }
 
+/**
+ * Ziel einer Push-Navigation aus dem Service Worker → App-Pfad, nur für die
+ * eigene Adresse (Schutz gegen fremde Ziele), sonst null.
+ */
+export function pushTargetPath(url: unknown, origin: string): string | null {
+  if (typeof url !== 'string') return null
+  try {
+    const u = new URL(url, origin)
+    if (u.origin !== origin) return null
+    const path = `${u.pathname}${u.search}${u.hash}`
+    return path.startsWith('/') && !path.startsWith('//') ? path : null
+  } catch {
+    return null
+  }
+}
+
 /** Ausblende-Merker für den Startseiten-Hinweis (pro Gerät). */
 export const PUSH_HINT_DISMISSED_KEY = 'whizzky.pushHintDismissed'

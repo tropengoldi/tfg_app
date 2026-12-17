@@ -50,6 +50,23 @@ function targetUrl(raw) {
   return new URL('/', self.location.origin).href
 }
 
+/*
+ * Antippen: iOS setzt WindowClient.navigate() bei einer aus dem Hintergrund
+ * geholten Homescreen-App nicht zuverlässig um. Deshalb schickt der Service
+ * Worker dem Fenster das Ziel als Nachricht, und die App wechselt selbst die
+ * Seite (src/components/push/push-navigation-listener.tsx). Lädt iOS die
+ * Seite beim Aufwecken neu und die Nachricht geht verloren, fragt die App beim
+ * Sichtbarwerden nach: Das Ziel bleibt dafür 60 Sekunden gemerkt.
+ */
+const PENDING_MS = 60_000
+let pending = null // { url, at }
+
+function takePending() {
+  const p = pending
+  pending = null
+  return p && Date.now() - p.at < PENDING_MS ? p.url : null
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const url = targetUrl(event.notification.data && event.notification.data.url)
@@ -57,20 +74,29 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil(
     (async () => {
       const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-      for (const client of windows) {
-        if (new URL(client.url).origin !== self.location.origin) continue
-        try {
-          const focused = await client.focus()
-          if ('navigate' in focused) {
-            await focused.navigate(url)
-            return
-          }
-        } catch {
-          // z. B. Fenster nicht steuerbar → unten neu öffnen
-        }
-        break
+      const client = windows.find((c) => new URL(c.url).origin === self.location.origin)
+      if (!client) {
+        pending = null
+        await self.clients.openWindow(url)
+        return
       }
-      await self.clients.openWindow(url)
+      pending = { url, at: Date.now() }
+      try {
+        await client.focus()
+      } catch {
+        // Fokus nicht erlaubt: die Nachricht kommt trotzdem an
+      }
+      client.postMessage({ type: 'whizzky:navigate', url })
     })(),
   )
+})
+
+self.addEventListener('message', (event) => {
+  const data = event.data || {}
+  if (data.type === 'whizzky:navigated') {
+    pending = null
+  } else if (data.type === 'whizzky:pending?' && event.source) {
+    const url = takePending()
+    if (url) event.source.postMessage({ type: 'whizzky:navigate', url })
+  }
 })

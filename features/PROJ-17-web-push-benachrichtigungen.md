@@ -493,6 +493,23 @@ Die Anleitung kommt im Backend-Schritt in `.env.local.example` und ins Runbook.
 - Der Service Worker wird erst beim Einschalten angemeldet, nicht bei jedem Seitenaufruf. Wer Push nie einschaltet,
   bekommt also keinen.
 
+**Nachbesserung nach Test des Nutzers auf dem iPhone (2026-12-17)**
+- Fund: Der Tipp auf einen Push öffnete Whizzky meist nur dort, wo es zuletzt stand. Nur einmal kam die Leseseite,
+  vermutlich als die App ganz geschlossen war.
+- Ursache: WebKit setzt `WindowClient.navigate()` bei einer aus dem Hintergrund geholten Homescreen-App nicht
+  zuverlässig um.
+- Lösung:
+  - Der Service Worker holt das Fenster nach vorn und schickt ihm das Ziel als Nachricht
+    (`whizzky:navigate`); die App wechselt dann selbst die Seite.
+  - Neue, unsichtbare Komponente `src/components/push/push-navigation-listener.tsx` im Layout des angemeldeten
+    Bereichs. Sie nimmt nur Pfade der eigenen Adresse an (`pushTargetPath`, unit-getestet).
+  - Lädt iOS die Seite beim Aufwecken neu, merkt sich der Service Worker das Ziel 60 Sekunden lang. Die App fragt
+    beim Laden und beim Sichtbarwerden nach (`whizzky:pending?`).
+  - Ist kein Fenster offen, öffnet der Service Worker wie bisher ein neues direkt mit dem Ziel.
+  - Die Komponente stößt außerdem ein Update des Service Workers an, damit Geräte die neue Fassung schnell bekommen.
+- Geprüft in Chromium mit nachgestellter Nachricht: Die Seite wechselt, fremde Ziele werden ignoriert. Die
+  Bestätigung auf dem iPhone steht noch aus.
+
 **Sichtprüfung (375 px, Chromium, Wegwerfkonten gegen Staging, simulierter Push-Zugang)**
 - Geprüft und sauber:
   - Startseite mit Hinweis

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { base64UrlToBytes, detectPushEnvironment, isIos } from './push-client'
+import { base64UrlToBytes, detectPushEnvironment, isIos, pushTargetPath } from './push-client'
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_2 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1'
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36'
@@ -44,5 +44,20 @@ describe('base64UrlToBytes', () => {
   it('wandelt base64url ohne Auffüllung in Bytes', () => {
     expect([...base64UrlToBytes('AQID_w')]).toEqual([1, 2, 3, 255])
     expect([...base64UrlToBytes('-_8')]).toEqual([251, 255])
+  })
+})
+
+describe('pushTargetPath', () => {
+  const origin = 'https://whizzky.melhar.de'
+
+  it('liefert den App-Pfad für eigene Adressen', () => {
+    expect(pushTargetPath('https://whizzky.melhar.de/nachrichten/abc', origin)).toBe('/nachrichten/abc')
+    expect(pushTargetPath('/termine/x?y=1#z', origin)).toBe('/termine/x?y=1#z')
+  })
+
+  it('lehnt fremde Adressen und Unsinn ab', () => {
+    expect(pushTargetPath('https://evil.example/nachrichten/abc', origin)).toBeNull()
+    expect(pushTargetPath('//evil.example/x', origin)).toBeNull()
+    expect(pushTargetPath(42, origin)).toBeNull()
   })
 })
